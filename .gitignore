@@ -1,0 +1,7 @@
+target/
+**/*.rs.bk
+*.swp
+.DS_Store
+Cargo.lock.bak
+docs/KNOWN_LIMITATIONS.md
+docs/GNOME_PANEL_RESEARCH_BRIEF.md
