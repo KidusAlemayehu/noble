@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/noble-core",
+    "apps/noble-cli",
+]
+exclude = [
+    "apps/noble-ui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Kidus Alemayehu <admin@iamkidus.et>"]
+homepage = "https://iamkidus.et"
+repository = "https://github.com/KidusAlemayehu/noble"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "z"
+strip = true
+panic = "abort"
