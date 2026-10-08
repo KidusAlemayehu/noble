@@ -2,7 +2,6 @@
 resolver = "2"
 members = [
     "crates/noble-core",
-    "apps/noble-cli",
 ]
 exclude = [
     "apps/noble-ui",
