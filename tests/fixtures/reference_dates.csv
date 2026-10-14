@@ -1,0 +1,19 @@
+# Independent reference conversions: ethiopian_year,ethiopian_month,ethiopian_day,gregorian_year,gregorian_month,gregorian_day,notes
+1,1,1,8,8,27,1 Meskerem 1 Amete Mihret
+1888,6,23,1896,3,1,Battle of Adwa (before 1900 Gregorian century non-leap adjustment)
+1966,1,1,1973,9,11,Enkutatash 1966
+1992,6,21,2000,2,29,Gregorian leap day 2000-02-29
+2000,1,1,2007,9,12,Ethiopian Millennium New Year (2000 EC)
+2012,1,1,2019,9,12,Enkutatash 2012 (after leap year 2011)
+2015,13,6,2023,9,11,Pagume 6 leap day 2015
+2016,1,1,2023,9,12,Enkutatash 2016
+2016,4,28,2024,1,7,Genna 2016 (Tahsas 28 after leap year)
+2016,6,21,2024,2,29,Gregorian leap day 2024-02-29
+2016,6,23,2024,3,2,Adwa Victory Day 2016
+2017,1,1,2024,9,11,Enkutatash 2017
+2018,1,1,2025,9,11,Enkutatash 2018
+2019,1,1,2026,9,11,Enkutatash 2019
+2019,3,29,2026,12,8,December 8 2026
+2019,13,6,2027,9,11,Pagume 6 leap day 2019
+2020,1,1,2027,9,12,Enkutatash 2020
+2092,6,21,2100,3,1,After 2100 Gregorian non-leap year
