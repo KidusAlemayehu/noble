@@ -199,3 +199,22 @@ fn ethiopian_clock_six_hour_offset_and_period_boundaries() {
     assert_eq!(EthiopianTime::from_civil(10, 60, 0), Err(TimeError::InvalidMinute(60)));
     assert_eq!(EthiopianTime::from_civil(10, 0, 60), Err(TimeError::InvalidSecond(60)));
 }
+
+#[test]
+fn cross_validate_against_icu4x_across_centuries() {
+    use icu_calendar::{Date, cal::Ethiopian};
+
+    let start = GregorianDate::new(1880, 1, 1).unwrap();
+    let end = GregorianDate::new(2120, 12, 31).unwrap();
+    for jdn in start.to_jdn()..=end.to_jdn() {
+        let g = GregorianDate::from_jdn(jdn).unwrap();
+        let e = EthiopianDate::from_gregorian(g).unwrap();
+
+        let icu_iso = Date::try_new_iso(g.year(), g.month(), g.day()).unwrap();
+        let icu_eth = Date::from_rata_die(icu_iso.to_rata_die(), Ethiopian::new());
+
+        assert_eq!(icu_eth.year().extended_year(), e.year(), "year mismatch on {g}");
+        assert_eq!(icu_eth.month().ordinal, e.month_number(), "month mismatch on {g}");
+        assert_eq!(icu_eth.day_of_month().0, e.day(), "day mismatch on {g}");
+    }
+}
