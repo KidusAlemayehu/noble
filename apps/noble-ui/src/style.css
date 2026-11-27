@@ -1,0 +1,27 @@
+.calendar-day {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    border-radius: 8px;
+}
+
+.calendar-day-today {
+    background-color: alpha(@accent_bg_color, 0.25);
+    border: 1px solid @accent_bg_color;
+    font-weight: bold;
+}
+
+.calendar-day-selected {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+}
+
+.calendar-day-gregorian {
+    font-size: 9pt;
+    opacity: 0.72;
+}
+
+.calendar-day-holiday-dot {
+    font-size: 8pt;
+    color: @warning_color;
+}
