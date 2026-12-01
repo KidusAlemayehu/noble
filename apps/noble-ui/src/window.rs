@@ -31,13 +31,21 @@ impl CalendarState {
         let greg = GregorianDate::new(now.year(), now.month() as u8, now.day() as u8)
             .expect("valid local date");
         let today = greg.to_ethiopian().expect("supported Ethiopian year");
+        let locale = std::env::var("NOBLE_LOCALE")
+            .ok()
+            .and_then(|v| v.parse::<Locale>().ok())
+            .unwrap_or(Locale::Am);
+        let numerals = std::env::var("NOBLE_NUMERALS")
+            .ok()
+            .and_then(|v| v.parse::<NumeralSystem>().ok())
+            .unwrap_or(NumeralSystem::Geez);
         Self {
             today,
             selected: today,
             view_year: today.year(),
             view_month: today.month_number(),
-            locale: Locale::Am,
-            numerals: NumeralSystem::Geez,
+            locale,
+            numerals,
             pin_window: false,
         }
     }
@@ -86,6 +94,10 @@ pub fn build_ui(app: &adw::Application) {
     let prev_btn = gtk4::Button::from_icon_name("go-previous-symbolic");
     let next_btn = gtk4::Button::from_icon_name("go-next-symbolic");
     let today_btn = gtk4::Button::with_label("ዛሬ");
+    let numerals_btn = gtk4::Button::with_label("123");
+    numerals_btn.set_tooltip_text(Some("Switch between Ge'ez and Arabic numerals"));
+    let locale_btn = gtk4::Button::with_label("EN");
+    locale_btn.set_tooltip_text(Some("Switch between Amharic and English"));
     let pin_btn = gtk4::ToggleButton::new();
     pin_btn.set_icon_name("view-pin-symbolic");
     pin_btn.set_tooltip_text(Some("Keep window open on focus loss"));
@@ -98,6 +110,8 @@ pub fn build_ui(app: &adw::Application) {
     header.pack_start(&next_btn);
     header.set_title_widget(Some(&month_title));
     header.pack_end(&pin_btn);
+    header.pack_end(&locale_btn);
+    header.pack_end(&numerals_btn);
 
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
     root.set_margin_top(10);
@@ -148,6 +162,9 @@ pub fn build_ui(app: &adw::Application) {
         let state = Rc::clone(&state);
         let grid = grid.clone();
         let month_title = month_title.clone();
+        let today_btn = today_btn.clone();
+        let numerals_btn = numerals_btn.clone();
+        let locale_btn = locale_btn.clone();
         let selected_eth_label = selected_eth_label.clone();
         let selected_greg_label = selected_greg_label.clone();
         let observance_label = observance_label.clone();
@@ -161,6 +178,18 @@ pub fn build_ui(app: &adw::Application) {
             let year_str =
                 format_number(st.view_year as u64, st.numerals).expect("year >= 1");
             month_title.set_text(&format!("{} {year_str}", month_name(month_enum, st.locale)));
+            today_btn.set_label(match st.locale {
+                Locale::Am => "ዛሬ",
+                Locale::En => "Today",
+            });
+            numerals_btn.set_label(match st.numerals {
+                NumeralSystem::Geez => "123",
+                NumeralSystem::Arabic => "ግዕዝ",
+            });
+            locale_btn.set_label(match st.locale {
+                Locale::Am => "EN",
+                Locale::En => "አማ",
+            });
 
             while let Some(child) = grid.first_child() {
                 grid.remove(&child);
@@ -279,6 +308,34 @@ pub fn build_ui(app: &adw::Application) {
         let render = Rc::clone(&render);
         today_btn.connect_clicked(move |_| {
             state.borrow_mut().go_today();
+            render();
+        });
+    }
+    {
+        let state = Rc::clone(&state);
+        let render = Rc::clone(&render);
+        numerals_btn.connect_clicked(move |_| {
+            {
+                let mut st = state.borrow_mut();
+                st.numerals = match st.numerals {
+                    NumeralSystem::Geez => NumeralSystem::Arabic,
+                    NumeralSystem::Arabic => NumeralSystem::Geez,
+                };
+            }
+            render();
+        });
+    }
+    {
+        let state = Rc::clone(&state);
+        let render = Rc::clone(&render);
+        locale_btn.connect_clicked(move |_| {
+            {
+                let mut st = state.borrow_mut();
+                st.locale = match st.locale {
+                    Locale::Am => Locale::En,
+                    Locale::En => Locale::Am,
+                };
+            }
             render();
         });
     }
