@@ -19,6 +19,10 @@ pub enum Command {
         input: Option<String>,
         ethiopian_input: bool,
     },
+    Month {
+        year: Option<i32>,
+        month: Option<u8>,
+    },
     Holidays {
         year: Option<i32>,
         upcoming: bool,
@@ -62,6 +66,7 @@ USAGE:
 COMMANDS:
     today                    Show today's Ethiopian date, time, and holidays (default)
     date [YYYY-MM-DD]        Inspect a Gregorian date (or Ethiopian with --ethiopian)
+    month [YEAR MONTH]       Show an Ethiopian monthly calendar grid
     holidays [YEAR]          List Ethiopian holidays for YEAR (default: current year)
     convert <YYYY-MM-DD>     Convert between Gregorian and Ethiopian dates
     help                     Show this help message
@@ -224,6 +229,30 @@ where
             Command::Date {
                 input: positionals.get(1).cloned(),
                 ethiopian_input,
+            }
+        }
+        Some("month") => {
+            if positionals.len() != 1 && positionals.len() != 3 {
+                return Err(CliError(
+                    "`month` accepts either no arguments or `<YEAR> <MONTH>`".to_string(),
+                ));
+            }
+            if positionals.len() == 3 {
+                let year = positionals[1]
+                    .parse::<i32>()
+                    .map_err(|_| CliError(format!("invalid Ethiopian year `{}`", positionals[1])))?;
+                let month = positionals[2]
+                    .parse::<u8>()
+                    .map_err(|_| CliError(format!("invalid Ethiopian month `{}`", positionals[2])))?;
+                Command::Month {
+                    year: Some(year),
+                    month: Some(month),
+                }
+            } else {
+                Command::Month {
+                    year: None,
+                    month: None,
+                }
             }
         }
         Some("holidays") => {
