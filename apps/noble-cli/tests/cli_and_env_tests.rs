@@ -15,9 +15,62 @@ fn missing_env_vars_use_defaults() {
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let body = String::from_utf8(out.stdout).unwrap();
     let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["schema_version"], 1);
+    assert_eq!(v["panel_label"], "ኅዳር ፳፱ ፳፻፲፱");
+    assert_eq!(v["config"]["locale"], "am");
     assert_eq!(v["ethiopian"], "2019-03-29");
     assert_eq!(v["ethiopian_formatted"], "ማክሰኞ፣ ኅዳር ፳፱ ቀን ፳፻፲፱ ዓ.ም.");
     assert!(v["time"].is_null());
+}
+
+#[test]
+fn month_command_renders_regular_and_pagume_months_with_week_start() {
+    let pagume_leap = noble()
+        .env("NOBLE_LOCALE", "en")
+        .env("NOBLE_NUMERALS", "arabic")
+        .env("NOBLE_WEEK_START", "monday")
+        .args(["month", "2019", "13", "--json"])
+        .output()
+        .unwrap();
+    assert!(pagume_leap.status.success());
+    let pv: serde_json::Value = serde_json::from_slice(&pagume_leap.stdout).unwrap();
+    assert_eq!(pv["schema_version"], 1);
+    assert_eq!(pv["month_name"], "Pagume");
+    assert_eq!(pv["days_in_month"], 6);
+    assert_eq!(pv["is_leap_year"], true);
+    assert_eq!(pv["week_start"], "monday");
+    assert_eq!(pv["weekdays"][0], "Mon");
+    assert_eq!(pv["days"].as_array().unwrap().len(), 6);
+    assert_eq!(pv["days"][5]["gregorian"], "2027-09-11");
+    assert_eq!(pv["next_year"], 2020);
+    assert_eq!(pv["next_month"], 1);
+
+    let pagume_std = noble()
+        .args(["month", "2018", "13", "--json"])
+        .output()
+        .unwrap();
+    assert!(pagume_std.status.success());
+    let sv: serde_json::Value = serde_json::from_slice(&pagume_std.stdout).unwrap();
+    assert_eq!(sv["days_in_month"], 5);
+    assert_eq!(sv["is_leap_year"], false);
+    assert_eq!(sv["week_start"], "sunday");
+
+    let bad = noble().args(["month", "2019", "14", "--json"]).output().unwrap();
+    assert!(!bad.status.success());
+
+    let am_arabic = noble()
+        .env("NOBLE_LOCALE", "am")
+        .env("NOBLE_NUMERALS", "arabic")
+        .args(["month", "2019", "3", "--json"])
+        .output()
+        .unwrap();
+    assert!(am_arabic.status.success());
+    let av: serde_json::Value = serde_json::from_slice(&am_arabic.stdout).unwrap();
+    assert_eq!(av["month_name"], "ኅዳር");
+    assert_eq!(av["year_formatted"], "2019");
+    assert_eq!(av["title"], "ኅዳር 2019");
+    assert_eq!(av["days"][0]["day_formatted"], "1");
+    assert_eq!(av["days"][28]["day_formatted"], "29");
 }
 
 #[test]
