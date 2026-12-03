@@ -174,6 +174,16 @@ pub fn execute(args: &CliArgs, cfg: &AppConfig) -> Result<String, String> {
                 ))
             }
         }
+        Command::Month { year, month } => {
+            let snap = resolve_now(cfg.timezone)?;
+            let target_year = year.unwrap_or_else(|| snap.ethiopian.year());
+            let target_month = month.unwrap_or_else(|| snap.ethiopian.month_number());
+            if args.json {
+                output::json::render_month(target_year, target_month, snap.ethiopian, cfg)
+            } else {
+                output::text::render_month(target_year, target_month, snap.ethiopian, cfg)
+            }
+        }
         Command::Holidays {
             year,
             upcoming,

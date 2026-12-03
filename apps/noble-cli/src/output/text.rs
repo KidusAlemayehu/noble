@@ -1,8 +1,10 @@
 //! Plain-text terminal output formatting.
 
 use noble_core::{
-    DateFormat, EthiopianDate, EthiopianTime, FastingPeriod, GregorianDate, Holiday, Locale,
-    localization::{format_ethiopian_date, format_gregorian_date},
+    DateFormat, EthiopianDate, EthiopianMonth, EthiopianTime, FastingPeriod, GregorianDate,
+    Holiday, Locale, WeekStart, Weekday,
+    localization::{format_ethiopian_date, format_gregorian_date, month_name, weekday_short_name},
+    numerals::format_number,
 };
 
 use crate::{cli::ConvertDirection, commands::NowSnapshot, config::AppConfig};
@@ -175,4 +177,71 @@ fn format_holiday_line(h: &Holiday, cfg: &AppConfig) -> String {
         ""
     };
     format!("  - {} | {eth} ({greg}){tag}", h.name(cfg.locale))
+}
+
+pub fn render_month(
+    year: i32,
+    month: u8,
+    today: EthiopianDate,
+    cfg: &AppConfig,
+) -> Result<String, String> {
+    let month_enum = EthiopianMonth::from_number(month)
+        .ok_or_else(|| format!("invalid Ethiopian month `{month}` (expected 1..=13)"))?;
+    let first_day = EthiopianDate::new(year, month, 1).map_err(|e| e.to_string())?;
+    let days_in_month = EthiopianDate::days_in_month(year, month)
+        .ok_or_else(|| format!("invalid Ethiopian year `{year}`"))?;
+
+    let title_year = format_number(year as u64, cfg.numerals).expect("year >= 1");
+    let mut lines = vec![format!("{} {title_year}", month_name(month_enum, cfg.locale))];
+
+    let ordered_weekdays: [Weekday; 7] = match cfg.week_start {
+        WeekStart::Sunday => [
+            Weekday::Sunday,
+            Weekday::Monday,
+            Weekday::Tuesday,
+            Weekday::Wednesday,
+            Weekday::Thursday,
+            Weekday::Friday,
+            Weekday::Saturday,
+        ],
+        WeekStart::Monday => [
+            Weekday::Monday,
+            Weekday::Tuesday,
+            Weekday::Wednesday,
+            Weekday::Thursday,
+            Weekday::Friday,
+            Weekday::Saturday,
+            Weekday::Sunday,
+        ],
+    };
+    let header: Vec<String> = ordered_weekdays
+        .iter()
+        .map(|w| format!("{:>4}", weekday_short_name(*w, cfg.locale)))
+        .collect();
+    lines.push(header.join(" "));
+
+    let lead = match cfg.week_start {
+        WeekStart::Sunday => first_day.weekday().sunday_index(),
+        WeekStart::Monday => first_day.weekday().monday_index(),
+    };
+    let mut row: Vec<String> = vec!["    ".to_string(); usize::from(lead)];
+    for d in 1..=days_in_month {
+        let date = EthiopianDate::new(year, month, d).expect("valid");
+        let label = format_number(u64::from(d), cfg.numerals).expect("day >= 1");
+        let cell = if date == today {
+            format!("[{label}]")
+        } else {
+            format!("{label:>4}")
+        };
+        row.push(cell);
+        if row.len() == 7 {
+            lines.push(row.join(" "));
+            row.clear();
+        }
+    }
+    if !row.is_empty() {
+        lines.push(row.join(" "));
+    }
+
+    Ok(lines.join("\n"))
 }
