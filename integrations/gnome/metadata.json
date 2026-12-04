@@ -1,0 +1,10 @@
+{
+  "uuid": "noble@iamkidus.et",
+  "name": "Noble Ethiopian Calendar",
+  "description": "Lightweight Ethiopian calendar top-panel indicator, Bahire Hasab holidays, fasting tracker, and monthly grid powered by the Noble Rust CLI.",
+  "shell-version": [
+    "48"
+  ],
+  "url": "https://iamkidus.et",
+  "version": 1
+}

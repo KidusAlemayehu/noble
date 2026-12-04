@@ -1,0 +1,116 @@
+.noble-panel-label {
+    font-weight: 600;
+}
+
+.noble-popup-root {
+    min-width: 340px;
+    padding: 8px 12px;
+    spacing: 8px;
+}
+
+.noble-summary-title {
+    font-size: 1.05em;
+    font-weight: 700;
+}
+
+.noble-muted {
+    font-size: 0.9em;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.noble-nav-bar {
+    spacing: 6px;
+}
+
+.noble-nav-title {
+    font-weight: 700;
+    font-size: 1em;
+}
+
+.noble-nav-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+
+.noble-toggle-bar {
+    spacing: 6px;
+    padding-top: 2px;
+}
+
+.noble-toggle-group {
+    spacing: 2px;
+}
+
+.noble-toggle-btn {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.85em;
+}
+
+.noble-toggle-active {
+    background-color: #3584e4;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.noble-weekday-hdr {
+    font-size: 0.82em;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.65);
+    padding: 4px 2px;
+    text-align: center;
+}
+
+.noble-day-btn {
+    min-width: 42px;
+    min-height: 40px;
+    padding: 4px 2px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+}
+
+.noble-day-btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.noble-day-today {
+    background-color: rgba(53, 132, 228, 0.28);
+    border: 1px solid #3584e4;
+}
+
+.noble-day-selected {
+    background-color: #3584e4;
+    color: #ffffff;
+}
+
+.noble-day-eth {
+    font-size: 0.95em;
+    font-weight: 700;
+    text-align: center;
+}
+
+.noble-day-greg {
+    font-size: 0.72em;
+    opacity: 0.75;
+    text-align: center;
+}
+
+.noble-day-holiday-dot {
+    font-size: 0.68em;
+    color: #f8e45c;
+    text-align: center;
+}
+
+.noble-section-title {
+    font-size: 0.9em;
+    font-weight: 700;
+}
+
+.noble-list-item {
+    font-size: 0.85em;
+}
+
+.noble-error {
+    color: #ff7b63;
+    font-size: 0.85em;
+}
