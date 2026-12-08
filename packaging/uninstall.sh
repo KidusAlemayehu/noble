@@ -2,6 +2,8 @@
 set -euo pipefail
 
 BIN_DIR="${HOME}/.local/bin"
+DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+GNOME_EXT_DIR="${DATA_HOME}/gnome-shell/extensions/noble@iamkidus.et"
 PURGE_CONFIG=0
 
 while [[ $# -gt 0 ]]; do
@@ -40,6 +42,15 @@ fi
 BIN_PATH="${BIN_DIR}/noble"
 ARGOS_PATH="${CONFIG_HOME}/argos/noble.1m.sh"
 ENV_PATH="${CONFIG_HOME}/environment.d/60-noble.conf"
+
+if command -v gnome-extensions >/dev/null 2>&1; then
+    gnome-extensions disable noble@iamkidus.et >/dev/null 2>&1 || true
+fi
+
+if [[ -d "${GNOME_EXT_DIR}" ]]; then
+    rm -rf "${GNOME_EXT_DIR}"
+    echo "Removed GNOME extension: ${GNOME_EXT_DIR}"
+fi
 
 if [[ -e "${BIN_PATH}" ]]; then
     rm -f "${BIN_PATH}"

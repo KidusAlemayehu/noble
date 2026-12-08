@@ -71,9 +71,11 @@ fn install_preserves_existing_config_sets_permissions_and_uninstall_is_safe() {
     let conf_path = fake_home.join(".config/environment.d/60-noble.conf");
     let installed_bin = bin_dir.join("noble");
     let argos_script = fake_home.join(".config/argos/noble.1m.sh");
+    let gnome_ext = fake_home.join(".local/share/gnome-shell/extensions/noble@iamkidus.et/extension.js");
     assert!(conf_path.exists());
     assert!(installed_bin.exists());
     assert!(argos_script.exists());
+    assert!(gnome_ext.exists());
 
     // Executable permissions check
     assert_ne!(
@@ -111,6 +113,7 @@ fn install_preserves_existing_config_sets_permissions_and_uninstall_is_safe() {
     assert!(uninst.status.success());
     assert!(!installed_bin.exists());
     assert!(!argos_script.exists());
+    assert!(!gnome_ext.exists());
     assert!(conf_path.exists());
 
     // 4. Uninstall --purge-config removes verified Noble config
