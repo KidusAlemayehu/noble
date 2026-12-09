@@ -405,6 +405,11 @@ fn build_date_report(
         Some(t) => format!("{compact_date} • {}", t.formatted),
         None => compact_date,
     };
+    let day_formatted = format_number(u64::from(eth.day()), opts.numerals)
+        .map_err(|e| EngineError::new("numeral_error", e.to_string()))?;
+    let greg_m = gregorian_month_name(greg.month(), Locale::En).unwrap_or("");
+    let greg_short_m = &greg_m[..greg_m.len().min(3)];
+    let gregorian_short = format!("{greg_short_m} {}", greg.day());
 
     Ok(DateReportDto {
         schema_version: JSON_SCHEMA_VERSION,
@@ -431,8 +436,11 @@ fn build_date_report(
         ethiopian_year: eth.year(),
         ethiopian_month: eth.month_number(),
         ethiopian_day: eth.day(),
+        month_name: month_name(eth.month(), opts.locale),
+        day_formatted,
         gregorian: greg.to_string(),
         gregorian_formatted: format_gregorian_date(greg, opts.locale),
+        gregorian_short,
         weekday: weekday_name(eth.weekday(), opts.locale).to_string(),
         time: time_dto,
         holidays_today: today_holidays

@@ -135,6 +135,9 @@ fn get_today_with_time_and_iana_timezone() {
     assert_eq!(data["schema_version"], 1);
     assert_eq!(data["config"]["locale"], "en");
     assert_eq!(data["config"]["timezone"], "Africa/Addis_Ababa");
+    assert!(!data["month_name"].as_str().unwrap().is_empty());
+    assert!(!data["day_formatted"].as_str().unwrap().is_empty());
+    assert!(!data["gregorian_short"].as_str().unwrap().is_empty());
     assert!(data["time"]["formatted"].as_str().is_some());
     assert_eq!(data["time"]["timezone"], "Africa/Addis_Ababa");
 }

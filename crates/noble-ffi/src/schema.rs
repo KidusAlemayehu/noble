@@ -125,8 +125,11 @@ pub struct DateReportDto {
     pub ethiopian_year: i32,
     pub ethiopian_month: u8,
     pub ethiopian_day: u8,
+    pub month_name: &'static str,
+    pub day_formatted: String,
     pub gregorian: String,
     pub gregorian_formatted: String,
+    pub gregorian_short: String,
     pub weekday: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time: Option<TimeDto>,

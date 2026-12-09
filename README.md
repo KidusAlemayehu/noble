@@ -5,8 +5,10 @@ Lightweight, memory-safe Ethiopian calendar engine, CLI, systemd environment int
 ## Architecture
 
 - [`crates/noble-core`](crates/noble-core): Zero-runtime-dependency Ethiopian calendar engine (Julian Day Number conversions, date validation, Ge'ez numerals, Amharic/English localization, 6-hour Ethiopian clock, fixed holidays, Bahire Hasab computus, fasting periods, and observation-flagged Islamic holiday estimates). Validated against static fixtures and `icu_calendar` (`2.4.0`) in dev-tests. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- [`crates/noble-ffi`](crates/noble-ffi): C-compatible static library exposing versioned JSON calendar operations over `noble-core` for native desktop bindings such as Swift/macOS.
 - [`apps/noble-cli`](apps/noble-cli): Lightweight CLI (`noble`) reading OS-provided `NOBLE_*` configuration once per process via `typedenv` (`0.2.1`, `default-features = false`).
 - [`apps/noble-ui`](apps/noble-ui): Native GTK4/Libadwaita monthly calendar application consuming `noble-core`, kept outside the CLI dependency graph.
+- [`apps/noble-macos`](apps/noble-macos): Native macOS SwiftUI menu-bar utility and calendar application backed by `noble-ffi` *(in progress — Rust FFI bridge tested on Linux; macOS `.app` build and UI verification pending on macOS/Xcode)*. See [apps/noble-macos/README.md](apps/noble-macos/README.md).
 - [`integrations/`](integrations): First-party GNOME Shell 45+ ESM extension ([`noble@iamkidus.et`](integrations/gnome)) (see [docs/GNOME_COMPATIBILITY.md](docs/GNOME_COMPATIBILITY.md)), plus legacy [Argos](integrations/argos/noble.1m.sh) and [Executor](integrations/executor/README.md) integrations.
 - [`packaging/`](packaging): Default `systemd` `environment.d` file ([`60-noble.conf`](packaging/environment.d/60-noble.conf)), user-level [`install.sh`](packaging/install.sh), and safe [`uninstall.sh`](packaging/uninstall.sh).
 
