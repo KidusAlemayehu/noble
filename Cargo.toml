@@ -13,7 +13,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 authors = ["Kidus Alemayehu <admin@iamkidus.et>"]
-homepage = "https://iamkidus.et"
+homepage = "https://noble.iamkidus.et"
 repository = "https://github.com/KidusAlemayehu/noble"
 
 [workspace.lints.rust]
