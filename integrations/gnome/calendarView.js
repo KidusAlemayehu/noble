@@ -16,8 +16,15 @@ export function makeBoxLayout(vertical, params = {}) {
     return box;
 }
 
+function isWeekendColumn(col, weekStart) {
+    if (weekStart === 'monday') {
+        return col === 5 || col === 6;
+    }
+    return col === 0 || col === 6;
+}
+
 /**
- * Pure interactive monthly calendar view driven entirely by Rust CLI JSON payloads.
+ * Native GNOME-styled monthly calendar popup driven by Rust CLI JSON payloads.
  */
 export class CalendarPopupView {
     constructor(callbacks) {
@@ -25,6 +32,7 @@ export class CalendarPopupView {
         this._signals = [];
         this._daySignals = [];
         this._monthData = null;
+        this._todayData = null;
         this._selectedEthiopian = null;
         this._activeLocale = 'am';
         this._activeNumerals = 'geez';
@@ -34,53 +42,59 @@ export class CalendarPopupView {
             x_expand: true,
         });
 
-        // Summary header
-        this._summaryDateLabel = new St.Label({
-            text: 'Loading…',
-            style_class: 'noble-summary-title',
-        });
-        this._summaryGregLabel = new St.Label({
-            text: '',
-            style_class: 'noble-muted',
-        });
-        this._summaryTimeLabel = new St.Label({
-            text: '',
-            style_class: 'noble-muted',
-            visible: false,
-        });
-        this._summaryFastingLabel = new St.Label({
-            text: '',
-            style_class: 'noble-list-item',
-            visible: false,
-        });
-        this._errorLabel = new St.Label({
-            text: '',
-            style_class: 'noble-error',
-            visible: false,
-        });
-        this._errorLabel.clutter_text.line_wrap = true;
-
-        this.actor.add_child(this._summaryDateLabel);
-        this.actor.add_child(this._summaryGregLabel);
-        this.actor.add_child(this._summaryTimeLabel);
-        this.actor.add_child(this._summaryFastingLabel);
-        this.actor.add_child(this._errorLabel);
-
-        // Quick display options (Ge'ez vs Arabic numerals + Amharic vs English)
-        const toggleBar = makeBoxLayout(false, {
-            style_class: 'noble-toggle-bar',
+        // Header: weekday + prominent date on left, compact numeral/locale toggles on right
+        const headerRow = makeBoxLayout(false, {
+            style_class: 'noble-header-row',
             x_expand: true,
         });
 
-        const numeralsGroup = makeBoxLayout(false, {style_class: 'noble-toggle-group'});
+        const headerTextBox = makeBoxLayout(true, {x_expand: true});
+        this._headerWeekdayLabel = new St.Label({
+            text: '',
+            style_class: 'noble-header-weekday',
+        });
+        this._headerDateLabel = new St.Label({
+            text: 'Loading…',
+            style_class: 'noble-header-date',
+        });
+        this._headerSubLabel = new St.Label({
+            text: '',
+            style_class: 'noble-header-sub',
+        });
+        headerTextBox.add_child(this._headerWeekdayLabel);
+        headerTextBox.add_child(this._headerDateLabel);
+        headerTextBox.add_child(this._headerSubLabel);
+
+        this._todayHeaderBtn = new St.Button({
+            style_class: 'noble-today-header-btn',
+            can_focus: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.START,
+            child: headerTextBox,
+        });
+        this._connect(this._todayHeaderBtn, 'clicked', () => {
+            this._selectedEthiopian = null;
+            this._callbacks.onNavigateToday?.();
+        });
+
+        const toggleStack = makeBoxLayout(true, {
+            style_class: 'noble-toggle-stack',
+            y_align: Clutter.ActorAlign.START,
+            x_align: Clutter.ActorAlign.END,
+        });
+
+        const numeralsGroup = makeBoxLayout(false, {
+            style_class: 'noble-toggle-group',
+            x_align: Clutter.ActorAlign.END,
+        });
         this._geezBtn = new St.Button({
             label: 'ግዕዝ',
-            style_class: 'button noble-toggle-btn noble-toggle-active',
+            style_class: 'noble-toggle-btn noble-toggle-active',
             can_focus: true,
         });
         this._arabicBtn = new St.Button({
             label: '123',
-            style_class: 'button noble-toggle-btn',
+            style_class: 'noble-toggle-btn',
             can_focus: true,
         });
         numeralsGroup.add_child(this._geezBtn);
@@ -88,25 +102,27 @@ export class CalendarPopupView {
 
         const localeGroup = makeBoxLayout(false, {
             style_class: 'noble-toggle-group',
-            x_expand: true,
             x_align: Clutter.ActorAlign.END,
         });
         this._amBtn = new St.Button({
             label: 'አማ',
-            style_class: 'button noble-toggle-btn noble-toggle-active',
+            style_class: 'noble-toggle-btn noble-toggle-active',
             can_focus: true,
         });
         this._enBtn = new St.Button({
             label: 'EN',
-            style_class: 'button noble-toggle-btn',
+            style_class: 'noble-toggle-btn',
             can_focus: true,
         });
         localeGroup.add_child(this._amBtn);
         localeGroup.add_child(this._enBtn);
 
-        toggleBar.add_child(numeralsGroup);
-        toggleBar.add_child(localeGroup);
-        this.actor.add_child(toggleBar);
+        toggleStack.add_child(numeralsGroup);
+        toggleStack.add_child(localeGroup);
+
+        headerRow.add_child(this._todayHeaderBtn);
+        headerRow.add_child(toggleStack);
+        this.actor.add_child(headerRow);
 
         this._connect(this._geezBtn, 'clicked', () => {
             if (this._activeNumerals !== 'geez') {
@@ -129,50 +145,56 @@ export class CalendarPopupView {
             }
         });
 
-        // Month navigation bar
+        this._errorLabel = new St.Label({
+            text: '',
+            style_class: 'noble-error',
+            visible: false,
+        });
+        this._errorLabel.clutter_text.line_wrap = true;
+        this.actor.add_child(this._errorLabel);
+
+        // Calendar block: clean month pager + circular day grid
+        const calendarBlock = makeBoxLayout(true, {
+            style_class: 'noble-calendar-block',
+            x_expand: true,
+        });
+
         const navBar = makeBoxLayout(false, {
             style_class: 'noble-nav-bar',
             x_expand: true,
         });
-
         this._prevBtn = new St.Button({
-            style_class: 'button noble-nav-btn',
+            style_class: 'noble-pager-btn',
             can_focus: true,
             child: new St.Icon({
                 icon_name: 'go-previous-symbolic',
-                icon_size: 14,
+                icon_size: 16,
             }),
         });
-        this._todayBtn = new St.Button({
-            label: 'Today',
-            style_class: 'button noble-nav-btn',
+        this._monthTitleBtn = new St.Button({
+            label: '',
+            style_class: 'noble-month-btn',
             can_focus: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
         });
         this._nextBtn = new St.Button({
-            style_class: 'button noble-nav-btn',
+            style_class: 'noble-pager-btn',
             can_focus: true,
             child: new St.Icon({
                 icon_name: 'go-next-symbolic',
-                icon_size: 14,
+                icon_size: 16,
             }),
-        });
-        this._monthTitleLabel = new St.Label({
-            text: '',
-            style_class: 'noble-nav-title',
-            x_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
         });
 
         navBar.add_child(this._prevBtn);
-        navBar.add_child(this._monthTitleLabel);
-        navBar.add_child(this._todayBtn);
+        navBar.add_child(this._monthTitleBtn);
         navBar.add_child(this._nextBtn);
-        this.actor.add_child(navBar);
+        calendarBlock.add_child(navBar);
 
         this._connect(this._prevBtn, 'clicked', () => {
             if (this._monthData?.prev_year && this._monthData?.prev_month) {
-                this._callbacks.onNavigateMonth(
+                this._callbacks.onNavigateMonth?.(
                     this._monthData.prev_year,
                     this._monthData.prev_month
                 );
@@ -180,54 +202,109 @@ export class CalendarPopupView {
         });
         this._connect(this._nextBtn, 'clicked', () => {
             if (this._monthData?.next_year && this._monthData?.next_month) {
-                this._callbacks.onNavigateMonth(
+                this._callbacks.onNavigateMonth?.(
                     this._monthData.next_year,
                     this._monthData.next_month
                 );
             }
         });
-        this._connect(this._todayBtn, 'clicked', () => {
+        this._connect(this._monthTitleBtn, 'clicked', () => {
             this._selectedEthiopian = null;
-            this._callbacks.onNavigateToday();
+            this._callbacks.onNavigateToday?.();
         });
 
-        // 7-column calendar grid
         this._gridLayout = new Clutter.GridLayout({
             column_homogeneous: true,
-            column_spacing: 3,
-            row_spacing: 3,
+            column_spacing: 2,
+            row_spacing: 2,
         });
         this._grid = new St.Widget({
             layout_manager: this._gridLayout,
             x_expand: true,
         });
-        this.actor.add_child(this._grid);
+        calendarBlock.add_child(this._grid);
+        this.actor.add_child(calendarBlock);
 
-        // Selected day detail box
-        this._selectedBox = makeBoxLayout(true, {
+        // Card 1: Selected Day / Today events & Gregorian equivalent (GNOME "Today" card)
+        this._dayCard = makeBoxLayout(true, {
+            style_class: 'noble-card',
             x_expand: true,
-            visible: false,
         });
-        this._selectedTitle = new St.Label({style_class: 'noble-section-title'});
-        this._selectedDetails = new St.Label({style_class: 'noble-list-item'});
-        this._selectedDetails.clutter_text.line_wrap = true;
-        this._selectedBox.add_child(this._selectedTitle);
-        this._selectedBox.add_child(this._selectedDetails);
-        this.actor.add_child(this._selectedBox);
+        this._dayCardTitle = new St.Label({
+            text: 'Today',
+            style_class: 'noble-card-title',
+        });
+        this._dayCardDate = new St.Label({
+            text: '',
+            style_class: 'noble-card-value',
+        });
+        this._dayCardGreg = new St.Label({
+            text: '',
+            style_class: 'noble-header-sub',
+        });
+        this._dayCardNotes = new St.Label({
+            text: '',
+            style_class: 'noble-card-muted',
+        });
+        this._dayCardNotes.clutter_text.line_wrap = true;
 
-        // Upcoming holidays section
-        this._upcomingBox = makeBoxLayout(true, {
+        this._dayCard.add_child(this._dayCardTitle);
+        this._dayCard.add_child(this._dayCardDate);
+        this._dayCard.add_child(this._dayCardGreg);
+        this._dayCard.add_child(this._dayCardNotes);
+        this.actor.add_child(this._dayCard);
+
+        // Card 2: Upcoming Holidays card
+        this._upcomingCard = makeBoxLayout(true, {
+            style_class: 'noble-card',
             x_expand: true,
             visible: false,
         });
         this._upcomingHeader = new St.Label({
             text: 'Upcoming Holidays',
-            style_class: 'noble-section-title',
+            style_class: 'noble-card-title',
         });
         this._upcomingList = makeBoxLayout(true, {x_expand: true});
-        this._upcomingBox.add_child(this._upcomingHeader);
-        this._upcomingBox.add_child(this._upcomingList);
-        this.actor.add_child(this._upcomingBox);
+        this._upcomingCard.add_child(this._upcomingHeader);
+        this._upcomingCard.add_child(this._upcomingList);
+        this.actor.add_child(this._upcomingCard);
+
+        // Card 3+: Action cards matching GNOME bottom pills ("Add World Clocks...")
+        this._refreshCardLabel = new St.Label({
+            text: 'Refresh',
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._refreshCardBtn = new St.Button({
+            style_class: 'noble-card-btn',
+            can_focus: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            child: this._refreshCardLabel,
+        });
+        this._connect(this._refreshCardBtn, 'clicked', () => {
+            this._callbacks.onRefresh?.();
+        });
+        this.actor.add_child(this._refreshCardBtn);
+
+        if (this._callbacks.hasUiApp) {
+            this._openUiCardLabel = new St.Label({
+                text: 'Open Noble Calendar',
+                x_align: Clutter.ActorAlign.START,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this._openUiCardBtn = new St.Button({
+                style_class: 'noble-card-btn',
+                can_focus: true,
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
+                child: this._openUiCardLabel,
+            });
+            this._connect(this._openUiCardBtn, 'clicked', () => {
+                this._callbacks.onOpenUi?.();
+            });
+            this.actor.add_child(this._openUiCardBtn);
+        }
     }
 
     _connect(actor, signal, handler) {
@@ -236,10 +313,6 @@ export class CalendarPopupView {
     }
 
     _clearDaySignals() {
-        if (!this._daySignals) {
-            this._daySignals = [];
-            return;
-        }
         for (const [actor, id] of this._daySignals) {
             actor.disconnect(id);
         }
@@ -258,42 +331,42 @@ export class CalendarPopupView {
 
     updateTodaySummary(todayData) {
         this.setError(null);
+        this._todayData = todayData;
         this._activeLocale = todayData.config?.locale === 'en' ? 'en' : 'am';
         this._activeNumerals = todayData.config?.numerals === 'arabic' ? 'arabic' : 'geez';
         const isAm = this._activeLocale === 'am';
         const isArabic = this._activeNumerals === 'arabic';
-        this._todayBtn.label = isAm ? 'ዛሬ' : 'Today';
-        this._upcomingHeader.text = isAm ? 'ቀጣይ በዓላት' : 'Upcoming Holidays';
+
+        this._headerWeekdayLabel.text = todayData.weekday || '';
+        const compactMonthYear = todayData.panel_label?.split(' • ')[0] || todayData.ethiopian_formatted;
+        this._headerDateLabel.text = compactMonthYear;
+        const gregText = todayData.gregorian_formatted || todayData.gregorian;
+        this._headerSubLabel.text = todayData.time?.formatted
+            ? `${gregText} • ${todayData.time.formatted}`
+            : gregText;
+
         this._geezBtn.label = isAm ? 'ግዕዝ' : "Ge'ez";
         this._geezBtn.style_class = isArabic
-            ? 'button noble-toggle-btn'
-            : 'button noble-toggle-btn noble-toggle-active';
+            ? 'noble-toggle-btn'
+            : 'noble-toggle-btn noble-toggle-active';
         this._arabicBtn.style_class = isArabic
-            ? 'button noble-toggle-btn noble-toggle-active'
-            : 'button noble-toggle-btn';
+            ? 'noble-toggle-btn noble-toggle-active'
+            : 'noble-toggle-btn';
         this._amBtn.style_class = isAm
-            ? 'button noble-toggle-btn noble-toggle-active'
-            : 'button noble-toggle-btn';
+            ? 'noble-toggle-btn noble-toggle-active'
+            : 'noble-toggle-btn';
         this._enBtn.style_class = isAm
-            ? 'button noble-toggle-btn'
-            : 'button noble-toggle-btn noble-toggle-active';
+            ? 'noble-toggle-btn'
+            : 'noble-toggle-btn noble-toggle-active';
 
-        this._summaryDateLabel.text = todayData.ethiopian_formatted;
-        this._summaryGregLabel.text = todayData.gregorian_formatted || todayData.gregorian;
-
-        if (todayData.time?.formatted) {
-            this._summaryTimeLabel.text = `${todayData.time.formatted} (${todayData.time.timezone})`;
-            this._summaryTimeLabel.visible = true;
-        } else {
-            this._summaryTimeLabel.visible = false;
+        this._upcomingHeader.text = isAm ? 'ቀጣይ በዓላት' : 'Upcoming Holidays';
+        this._refreshCardLabel.text = isAm ? 'አድስ' : 'Refresh';
+        if (this._openUiCardLabel) {
+            this._openUiCardLabel.text = isAm ? 'የኖብል ቀን መቁጠሪያ ክፈት' : 'Open Noble Calendar';
         }
 
-        if (todayData.fasting.length > 0) {
-            const prefix = isAm ? 'ጾም' : 'Fasting';
-            this._summaryFastingLabel.text = `${prefix}: ${todayData.fasting.map(f => f.name).join(', ')}`;
-            this._summaryFastingLabel.visible = true;
-        } else {
-            this._summaryFastingLabel.visible = false;
+        if (!this._monthData) {
+            this._renderDefaultTodayCard(todayData);
         }
 
         this._upcomingList.destroy_all_children();
@@ -308,17 +381,39 @@ export class CalendarPopupView {
                 });
                 this._upcomingList.add_child(row);
             }
-            this._upcomingBox.visible = true;
+            this._upcomingCard.visible = true;
         } else {
-            this._upcomingBox.visible = false;
+            this._upcomingCard.visible = false;
+        }
+    }
+
+    _renderDefaultTodayCard(todayData) {
+        const isAm = this._activeLocale === 'am';
+        this._dayCardTitle.text = isAm ? 'ዛሬ' : 'Today';
+        this._dayCardDate.text = todayData.ethiopian_formatted;
+        this._dayCardGreg.text = todayData.gregorian_formatted || todayData.gregorian;
+
+        const notes = [];
+        for (const h of todayData.holidays_today ?? []) {
+            notes.push(`• ${h.name}${h.estimated ? ' [est.]' : ''}`);
+        }
+        for (const f of todayData.fasting ?? []) {
+            notes.push(`• ${f.name}`);
+        }
+        if (notes.length > 0) {
+            this._dayCardNotes.style_class = 'noble-list-item';
+            this._dayCardNotes.text = notes.join('\n');
+        } else {
+            this._dayCardNotes.style_class = 'noble-card-muted';
+            this._dayCardNotes.text = isAm ? 'ምንም በዓል የለም' : 'No Holidays';
         }
     }
 
     updateMonthGrid(monthData) {
         this._monthData = monthData;
-        this._monthTitleLabel.text = monthData.title;
+        this._monthTitleBtn.label = monthData.title;
         this._prevBtn.reactive = Boolean(monthData.prev_year && monthData.prev_month);
-        this._prevBtn.opacity = this._prevBtn.reactive ? 255 : 90;
+        this._prevBtn.opacity = this._prevBtn.reactive ? 255 : 80;
 
         if (!this._selectedEthiopian) {
             const todayEntry = monthData.days.find(d => d.is_today);
@@ -357,71 +452,90 @@ export class CalendarPopupView {
             const col = pos % 7;
             const row = Math.floor(pos / 7) + 1;
 
-            const cellBox = makeBoxLayout(true, {x_expand: true});
-            const ethLbl = new St.Label({
-                text: dayObj.day_formatted,
-                style_class: 'noble-day-eth',
+            const cellBox = makeBoxLayout(true, {
                 x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
             });
-            const gregLbl = new St.Label({
-                text: dayObj.gregorian_short,
-                style_class: 'noble-day-greg',
-                x_align: Clutter.ActorAlign.CENTER,
-            });
-            cellBox.add_child(ethLbl);
-            cellBox.add_child(gregLbl);
-
+            cellBox.add_child(
+                new St.Label({
+                    text: dayObj.day_formatted,
+                    style_class: 'noble-day-num',
+                    x_align: Clutter.ActorAlign.CENTER,
+                })
+            );
             if (dayObj.holidays && dayObj.holidays.length > 0) {
                 cellBox.add_child(
                     new St.Label({
                         text: '•',
-                        style_class: 'noble-day-holiday-dot',
+                        style_class: 'noble-day-dot',
                         x_align: Clutter.ActorAlign.CENTER,
                     })
                 );
             }
 
             let styleClass = 'noble-day-btn';
+            if (isWeekendColumn(col, monthData.week_start)) {
+                styleClass += ' noble-day-weekend';
+            }
             if (dayObj.is_today) {
                 styleClass += ' noble-day-today';
-            }
-            if (dayObj.ethiopian === this._selectedEthiopian) {
+            } else if (dayObj.ethiopian === this._selectedEthiopian) {
                 styleClass += ' noble-day-selected';
+            }
+
+            if (dayObj.ethiopian === this._selectedEthiopian) {
                 matchedSelected = dayObj;
             }
 
             const btn = new St.Button({
                 style_class: styleClass,
                 can_focus: true,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
                 child: cellBox,
             });
             const sigId = btn.connect('clicked', () => {
                 this._selectedEthiopian = dayObj.ethiopian;
                 this._renderGrid();
-                this._renderSelectedDay(dayObj);
+                this._renderSelectedCard(dayObj);
             });
             this._daySignals.push([btn, sigId]);
             this._gridLayout.attach(btn, col, row, 1, 1);
         }
 
         if (matchedSelected) {
-            this._renderSelectedDay(matchedSelected);
-        } else {
-            this._selectedBox.visible = false;
+            this._renderSelectedCard(matchedSelected);
+        } else if (this._todayData) {
+            this._renderDefaultTodayCard(this._todayData);
         }
     }
 
-    _renderSelectedDay(dayObj) {
-        this._selectedTitle.text = `${dayObj.ethiopian_formatted} (${dayObj.gregorian})`;
-        const lines = [];
+    _renderSelectedCard(dayObj) {
+        const isAm = this._activeLocale === 'am';
+        this._dayCardTitle.text = dayObj.is_today
+            ? isAm
+                ? 'ዛሬ'
+                : 'Today'
+            : isAm
+                ? 'የተመረጠ ቀን'
+                : 'Selected Day';
+        this._dayCardDate.text = dayObj.ethiopian_formatted;
+        this._dayCardGreg.text = dayObj.gregorian_formatted || dayObj.gregorian;
+
+        const notes = [];
         for (const h of dayObj.holidays ?? []) {
-            lines.push(`• ${h.name}${h.estimated ? ' [est.]' : ''}`);
+            notes.push(`• ${h.name}${h.estimated ? ' [est.]' : ''}`);
         }
         for (const f of dayObj.fasting ?? []) {
-            lines.push(`• ${f.name}`);
+            notes.push(`• ${f.name}`);
         }
-        this._selectedDetails.text = lines.join('\n');
-        this._selectedBox.visible = true;
+        if (notes.length > 0) {
+            this._dayCardNotes.style_class = 'noble-list-item';
+            this._dayCardNotes.text = notes.join('\n');
+        } else {
+            this._dayCardNotes.style_class = 'noble-card-muted';
+            this._dayCardNotes.text = isAm ? 'ምንም በዓል የለም' : 'No Holidays';
+        }
     }
 
     destroy() {

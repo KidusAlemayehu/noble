@@ -57,8 +57,9 @@ export const NoblePanelIndicator = GObject.registerClass(
         }
 
         _buildPopup() {
-            const gridSection = new PopupMenu.PopupMenuSection();
+            const section = new PopupMenu.PopupMenuSection();
             this._calendarView = new CalendarPopupView({
+                hasUiApp: isExecutableFile(getNobleUiBinaryPath()),
                 onNavigateMonth: (year, month) => {
                     this._viewYear = year;
                     this._viewMonth = month;
@@ -67,7 +68,7 @@ export const NoblePanelIndicator = GObject.registerClass(
                 onNavigateToday: () => {
                     this._viewYear = null;
                     this._viewMonth = null;
-                    this.refreshToday();
+                    this.refreshToday(true);
                     this.refreshMonth(null, null);
                 },
                 onSelectNumerals: numerals => {
@@ -80,26 +81,17 @@ export const NoblePanelIndicator = GObject.registerClass(
                     this.refreshToday(true);
                     this.refreshMonth(this._viewYear, this._viewMonth);
                 },
-            });
-            gridSection.actor.add_child(this._calendarView.actor);
-            this.menu.addMenuItem(gridSection);
-
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-            this._refreshItem = new PopupMenu.PopupMenuItem('Refresh');
-            this._connect(this._refreshItem, 'activate', () => {
-                this.refreshToday();
-                this.refreshMonth(this._viewYear, this._viewMonth);
-            });
-            this.menu.addMenuItem(this._refreshItem);
-
-            if (isExecutableFile(getNobleUiBinaryPath())) {
-                this._openUiItem = new PopupMenu.PopupMenuItem('Open Noble Calendar');
-                this._connect(this._openUiItem, 'activate', () => {
+                onRefresh: () => {
+                    this.refreshToday(true);
+                    this.refreshMonth(this._viewYear, this._viewMonth);
+                },
+                onOpenUi: () => {
+                    this.menu.close();
                     launchNobleUi(this._overrides);
-                });
-                this.menu.addMenuItem(this._openUiItem);
-            }
+                },
+            });
+            section.actor.add_child(this._calendarView.actor);
+            this.menu.addMenuItem(section);
         }
 
         _connect(obj, signal, handler) {
@@ -167,14 +159,6 @@ export const NoblePanelIndicator = GObject.registerClass(
 
                 this._panelLabel.text = data.panel_label;
                 this._calendarView.updateTodaySummary(data);
-
-                const isAm = data.config?.locale === 'am';
-                this._refreshItem.label.text = isAm ? 'አድስ' : 'Refresh';
-                if (this._openUiItem) {
-                    this._openUiItem.label.text = isAm
-                        ? 'የኖብል ቀን መቁጠሪያ ክፈት'
-                        : 'Open Noble Calendar';
-                }
 
                 const desiredInterval = data.config?.show_time
                     ? this._clockIntervalSec
