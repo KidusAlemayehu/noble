@@ -7,28 +7,58 @@ Lightweight, memory-safe Ethiopian calendar engine, CLI, systemd environment int
 - [`crates/noble-core`](crates/noble-core): Zero-runtime-dependency Ethiopian calendar engine (Julian Day Number conversions, date validation, Ge'ez numerals, Amharic/English localization, 6-hour Ethiopian clock, fixed holidays, Bahire Hasab computus, fasting periods, and observation-flagged Islamic holiday estimates). Validated against static fixtures and `icu_calendar` (`2.4.0`) in dev-tests. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [`apps/noble-cli`](apps/noble-cli): Lightweight CLI (`noble`) reading OS-provided `NOBLE_*` configuration once per process via `typedenv` (`0.2.1`, `default-features = false`).
 - [`apps/noble-ui`](apps/noble-ui): Native GTK4/Libadwaita monthly calendar application consuming `noble-core`, kept outside the CLI dependency graph.
-- [`integrations/`](integrations): Thin GNOME top-panel launcher for [Argos](integrations/argos/noble.1m.sh) and [Executor](integrations/executor/README.md) documentation.
+- [`integrations/`](integrations): First-party GNOME Shell 45+ ESM extension ([`noble@iamkidus.et`](integrations/gnome)) (see [docs/GNOME_COMPATIBILITY.md](docs/GNOME_COMPATIBILITY.md)), plus legacy [Argos](integrations/argos/noble.1m.sh) and [Executor](integrations/executor/README.md) integrations.
 - [`packaging/`](packaging): Default `systemd` `environment.d` file ([`60-noble.conf`](packaging/environment.d/60-noble.conf)), user-level [`install.sh`](packaging/install.sh), and safe [`uninstall.sh`](packaging/uninstall.sh).
 
 ## Quick Start
 
+### One-line remote install (`raw.githubusercontent.com`)
+
+Requires `cargo` (Rust toolchain) and `git` (or `curl` + `tar`):
+
 ```bash
-make release
-make install          # installs ~/.local/bin/noble and ~/.config/environment.d/60-noble.conf
-make install-argos    # also installs ~/.config/argos/noble.1m.sh
+curl -fsSL https://raw.githubusercontent.com/KidusAlemayehu/noble/main/packaging/install.sh | bash
 ```
 
-No root privileges, `.env` files, or background daemon are required. Existing user modifications in `60-noble.conf` are preserved on upgrade.
+Pass installer flags (for example, also building the optional GTK4 app):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KidusAlemayehu/noble/main/packaging/install.sh | bash -s -- --with-ui
+```
+
+### Local clone & install
+
+```bash
+git clone https://github.com/KidusAlemayehu/noble.git
+cd noble
+make release
+./packaging/install.sh            # or: make install
+```
+
+To also build and install the optional GTK4/Libadwaita app locally:
+
+```bash
+./packaging/install.sh --with-ui
+```
+
+On GNOME Wayland, newly installed extensions are discovered when a new graphical session starts:
+1. Log out and log back in (required once on first install).
+2. Run `make enable-gnome` (or `gnome-extensions enable noble@iamkidus.et`).
+
+No root privileges, `.env` files, third-party GNOME extensions, or persistent background daemon are required. Existing user modifications in `60-noble.conf` are preserved on upgrade.
 
 ## Make Targets
 
 - `make build`: Compile workspace crates in debug mode.
 - `make release`: Build LTO-optimized, stripped release binaries (`opt-level = "z"`, `panic = "abort"`).
-- `make test`: Run all workspace unit, calendar/ICU4X, Bahire Hasab, CLI/env, and packaging tests.
-- `make install`: Build release binary and install `noble` to `~/.local/bin/` plus default `60-noble.conf` if absent.
-- `make install-argos`: Same as `make install`, plus executable `noble.1m.sh` in `$XDG_CONFIG_HOME/argos` (or `~/.config/argos`).
-- `make uninstall`: Remove installed `noble` binary and Argos script while preserving `60-noble.conf` (pass `./packaging/uninstall.sh --purge-config` to delete verified Noble config).
+- `make test`: Run Rust workspace tests and automated GJS extension tests (`make test-gnome`).
+- `make install`: Build release binary and install `noble`, default `60-noble.conf` (if absent), and `noble@iamkidus.et`.
+- `make install-gnome`: Install only the first-party GNOME Shell extension into `~/.local/share/gnome-shell/extensions/noble@iamkidus.et/`.
+- `make enable-gnome`: Enable `noble@iamkidus.et` via `gnome-extensions` (prompts to re-login if Wayland has not discovered it yet).
+- `make disable-gnome`: Disable `noble@iamkidus.et`.
+- `make uninstall`: Disable and remove `noble@iamkidus.et`, remove `noble` binary (and legacy Argos script if present), while preserving `60-noble.conf` (pass `./packaging/uninstall.sh --purge-config` to delete verified Noble config).
 - `make benchmark`: Measure release binary size, cold/warm execution latency, peak RSS, and conversion throughput.
+- `make benchmark-gnome`: Compare direct `Gio.Subprocess`, systemd D-Bus + `Gio.Subprocess`, and transient `systemd-run` execution latency.
 - `make build-ui`: Compile the separate `noble-ui` GTK4/Libadwaita binary.
 
 ## CLI Usage
@@ -37,15 +67,17 @@ No root privileges, `.env` files, or background daemon are required. Existing us
 noble today
 noble date 2026-12-08
 noble date --ethiopian 2019-03-29
+noble month 2019 13
 noble holidays 2019
 noble convert 2026-12-08 --to eth
 noble convert --from eth 2019-13-06
-noble --argos
 noble --json today
+noble --json month
+noble --locale am --numerals arabic today   # Amharic month names with Arabic digits
 noble --version
 ```
 
-Explicit CLI flags (`--locale`, `--numerals`, `--timezone`, `--format`, `--time`/`--no-time`, `--holidays`/`--no-holidays`, `--limit`) override `NOBLE_*` environment variables without mutating the process environment.
+Explicit CLI flags (`--locale`, `--numerals`, `--timezone`, `--format`, `--time`/`--no-time`, `--holidays`/`--no-holidays`, `--limit`) override `NOBLE_*` environment variables without mutating the process environment. `NOBLE_LOCALE` and `NOBLE_NUMERALS` are independent (so `am` + `arabic` or `en` + `geez` both work, and both the GNOME Shell popup and `noble-ui` include live toggles between Ge'ez and Arabic numerals).
 
 ## Configuration (`systemd environment.d`)
 
