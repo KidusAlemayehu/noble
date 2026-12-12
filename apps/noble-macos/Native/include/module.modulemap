@@ -1,0 +1,5 @@
+module CNobleFFI {
+    header "noble_ffi.h"
+    link "noble_ffi"
+    export *
+}
