@@ -4,12 +4,9 @@ on:
   push:
     branches:
       - main
-      - feat/macos
-      - ci/**
   pull_request:
     branches:
       - main
-      - feat/macos
 
 env:
   CARGO_TERM_COLOR: always
