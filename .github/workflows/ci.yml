@@ -52,7 +52,7 @@ jobs:
 
   macos:
     name: macOS (FFI + SwiftUI)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository (SHA-256)
         run: |
@@ -69,19 +69,24 @@ jobs:
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$(uname -m)" = "arm64" ]; then
+            echo "host_target=aarch64-apple-darwin" >> "$GITHUB_OUTPUT"
+          else
+            echo "host_target=x86_64-apple-darwin" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Install Rust Apple Silicon target
+      - name: Install Rust Darwin targets
         if: steps.check.outputs.present == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         if: steps.check.outputs.present == 'true'
 
-      - name: Build noble-ffi static library (arm64)
+      - name: Build noble-ffi static library (host target)
         if: steps.check.outputs.present == 'true'
-        run: ./apps/noble-macos/scripts/build_rust_ffi.sh aarch64-apple-darwin
+        run: ./apps/noble-macos/scripts/build_rust_ffi.sh "${{ steps.check.outputs.host_target }}"
 
       - name: Run Swift XCTest suite
         if: steps.check.outputs.present == 'true'
