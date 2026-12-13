@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E241C"/>
+      <stop offset="100%" stop-color="#121510"/>
+    </linearGradient>
+    <linearGradient id="card" x1="24" y1="26" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A3127"/>
+      <stop offset="100%" stop-color="#1F241D"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App Icon Background -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" stroke="#394235" stroke-width="2"/>
+
+  <!-- Calendar Binding Rings -->
+  <rect x="40" y="18" width="8" height="16" rx="4" fill="#D4AF37"/>
+  <rect x="80" y="18" width="8" height="16" rx="4" fill="#D4AF37"/>
+
+  <!-- Calendar Body -->
+  <rect x="22" y="26" width="84" height="80" rx="14" fill="url(#card)" stroke="#485343" stroke-width="2"/>
+
+  <!-- Calendar Header Bar -->
+  <path d="M22 40C22 32.268 28.268 26 36 26H92C99.732 26 106 32.268 106 40V48H22V40Z" fill="#2F372B"/>
+
+  <!-- Subtle Ethiopian Tricolor Accent Strip -->
+  <rect x="22" y="46" width="28" height="3" fill="#2E9E5B"/>
+  <rect x="50" y="46" width="28" height="3" fill="#EAB308"/>
+  <rect x="78" y="46" width="28" height="3" fill="#DC3C3C"/>
+
+  <!-- "13" Representing the 13 Months of the Ethiopian Calendar -->
+  <text x="64" y="88" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-1" fill="#F5F7F2">13</text>
+</svg>

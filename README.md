@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/noble-icon.svg" alt="Noble Ethiopian Calendar" width="96" />
+</p>
+
 # Noble — Ethiopian Calendar for Linux & macOS
 
 Lightweight, memory-safe Ethiopian calendar engine, CLI, GNOME desktop integration, and native macOS SwiftUI menu-bar utility written in Rust (`#![forbid(unsafe_code)]` in core and CLI).
