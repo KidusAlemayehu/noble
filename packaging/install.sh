@@ -5,6 +5,7 @@ REPO_SLUG="KidusAlemayehu/noble"
 DEFAULT_REF="main"
 NOBLE_REF="${NOBLE_REF:-${DEFAULT_REF}}"
 REPO_HTTPS_URL="https://github.com/${REPO_SLUG}.git"
+DEFAULT_MACOS_VERSION="v0.2.0"
 
 SOURCE_PATH="${BASH_SOURCE[0]:-}"
 if [[ -n "${SOURCE_PATH}" && -f "${SOURCE_PATH}" ]]; then
@@ -20,15 +21,31 @@ if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/Cargo.toml" && -f "${REPO_ROOT}/pack
     LOCAL_MODE=1
 fi
 
+OS_NAME="$(uname -s)"
+ARCH_NAME="$(uname -m)"
+
 BIN_SOURCE=""
 BIN_DIR="${HOME}/.local/bin"
 DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
 GNOME_EXT_DIR="${DATA_HOME}/gnome-shell/extensions/noble@iamkidus.et"
 
+if [[ -w "/Applications" ]]; then
+    DEFAULT_APP_DIR="/Applications"
+else
+    DEFAULT_APP_DIR="${HOME}/Applications"
+fi
+APP_DIR="${DEFAULT_APP_DIR}"
+
 INSTALL_CLI=1
 INSTALL_GNOME=1
 INSTALL_ARGOS=0
 INSTALL_UI=0
+FROM_SOURCE=0
+
+if [[ "${OS_NAME}" == "Darwin" ]]; then
+    INSTALL_GNOME=0
+    INSTALL_CLI=0
+fi
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -40,9 +57,21 @@ while [[ $# -gt 0 ]]; do
             BIN_DIR="$2"
             shift 2
             ;;
+        --app-dir)
+            APP_DIR="$2"
+            shift 2
+            ;;
         --ref)
             NOBLE_REF="$2"
             shift 2
+            ;;
+        --from-source)
+            FROM_SOURCE=1
+            shift
+            ;;
+        --with-cli)
+            INSTALL_CLI=1
+            shift
             ;;
         --gnome-only)
             INSTALL_CLI=0
@@ -66,22 +95,25 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h|--help)
-            cat <<'EOF'
+            cat <<'HELP'
 Usage: install.sh [OPTIONS]
 
-Can be run locally inside a cloned noble repository or remotely via:
+Can be run locally inside a cloned noble repository or remotely on Linux and macOS via:
   curl -fsSL https://raw.githubusercontent.com/KidusAlemayehu/noble/main/packaging/install.sh | bash
 
 Options:
   --binary PATH    Path to compiled noble binary (default: target/release/noble)
-  --bin-dir DIR    Destination directory for binaries (default: ~/.local/bin)
+  --bin-dir DIR    Destination directory for CLI binaries (default: ~/.local/bin)
+  --app-dir DIR    Destination directory for Noble.app on macOS (default: /Applications or ~/Applications)
   --ref REF        Git branch or tag to fetch in remote mode (default: main)
-  --with-gnome     Install first-party GNOME Shell extension (default)
+  --from-source    Build Noble.app from source on macOS instead of downloading release zip
+  --with-cli       Also build and install the `noble` CLI binary on macOS
+  --with-gnome     Install first-party GNOME Shell extension (Linux default)
   --gnome-only     Install only the GNOME Shell extension files
   --no-gnome       Skip installing the GNOME Shell extension
-  --with-ui        Also build and install noble-ui (requires gtk4 & libadwaita dev packages)
-  --with-argos     Also install legacy Argos script
-EOF
+  --with-ui        Also build and install noble-ui on Linux (requires gtk4 & libadwaita dev packages)
+  --with-argos     Also install legacy Argos script on Linux
+HELP
             exit 0
             ;;
         *)
@@ -99,9 +131,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ "${LOCAL_MODE}" -eq 0 ]]; then
+fetch_sources_to_tmp() {
     if ! command -v cargo >/dev/null 2>&1; then
-        echo "error: Rust 'cargo' is required to build Noble (install from https://rustup.rs)" >&2
+        echo "error: Rust 'cargo' is required to build Noble from source (install from https://rustup.rs)" >&2
         exit 1
     fi
 
@@ -123,6 +155,75 @@ if [[ "${LOCAL_MODE}" -eq 0 ]]; then
 
     REPO_ROOT="${SRC_DIR}"
     SCRIPT_DIR="${REPO_ROOT}/packaging"
+}
+
+if [[ "${OS_NAME}" == "Darwin" ]]; then
+    if [[ "${ARCH_NAME}" == "arm64" ]]; then
+        DARWIN_TARGET="aarch64-apple-darwin"
+    else
+        DARWIN_TARGET="x86_64-apple-darwin"
+    fi
+
+    mkdir -p "${APP_DIR}"
+    DEST_APP="${APP_DIR}/Noble.app"
+
+    if [[ "${LOCAL_MODE}" -eq 1 || "${FROM_SOURCE}" -eq 1 || "${DARWIN_TARGET}" != "aarch64-apple-darwin" ]]; then
+        if [[ "${LOCAL_MODE}" -eq 0 ]]; then
+            fetch_sources_to_tmp
+        fi
+        if ! command -v cargo >/dev/null 2>&1 || ! command -v swift >/dev/null 2>&1; then
+            echo "error: building Noble.app from source requires Rust (cargo) and Xcode/Swift" >&2
+            exit 1
+        fi
+        echo "Building Noble.app for ${DARWIN_TARGET}..."
+        "${REPO_ROOT}/apps/noble-macos/scripts/build_app.sh" "${DARWIN_TARGET}"
+        rm -rf "${DEST_APP}"
+        cp -R "${REPO_ROOT}/apps/noble-macos/dist/Noble.app" "${DEST_APP}"
+        echo "Installed macOS app: ${DEST_APP}"
+    else
+        if ! command -v curl >/dev/null 2>&1 || ! command -v ditto >/dev/null 2>&1; then
+            echo "error: 'curl' and 'ditto' are required to install Noble.app on macOS" >&2
+            exit 1
+        fi
+        TMP_DIR="$(mktemp -d)"
+        ZIP_PATH="${TMP_DIR}/Noble-macos.zip"
+        EXTRACT_DIR="${TMP_DIR}/extracted"
+        mkdir -p "${EXTRACT_DIR}"
+
+        ASSET_URL="$(curl -fsSL "https://api.github.com/repos/${REPO_SLUG}/releases/latest" \
+            | grep -o 'https://[^"]*macos-arm64-adhoc\.zip' | head -n1 || true)"
+        if [[ -z "${ASSET_URL}" ]]; then
+            ASSET_URL="https://github.com/${REPO_SLUG}/releases/download/${DEFAULT_MACOS_VERSION}/Noble-${DEFAULT_MACOS_VERSION}-macos-arm64-adhoc.zip"
+        fi
+
+        echo "Downloading ${ASSET_URL}..."
+        curl -fsSL "${ASSET_URL}" -o "${ZIP_PATH}"
+        ditto -x -k "${ZIP_PATH}" "${EXTRACT_DIR}"
+
+        rm -rf "${DEST_APP}"
+        cp -R "${EXTRACT_DIR}/Noble.app" "${DEST_APP}"
+        xattr -dr com.apple.quarantine "${DEST_APP}" 2>/dev/null || true
+        echo "Installed macOS app: ${DEST_APP}"
+    fi
+
+    if [[ "${INSTALL_CLI}" -eq 1 ]]; then
+        if [[ "${LOCAL_MODE}" -eq 0 && -z "${REPO_ROOT}" ]]; then
+            fetch_sources_to_tmp
+        fi
+        cargo build --release -p noble-cli --manifest-path "${REPO_ROOT}/Cargo.toml"
+        mkdir -p "${BIN_DIR}"
+        install -m 0755 "${REPO_ROOT}/target/release/noble" "${BIN_DIR}/noble"
+        echo "Installed CLI binary: ${BIN_DIR}/noble"
+    fi
+
+    echo ""
+    echo "Launch Noble:"
+    echo "  open \"${DEST_APP}\""
+    exit 0
+fi
+
+if [[ "${LOCAL_MODE}" -eq 0 ]]; then
+    fetch_sources_to_tmp
 
     if [[ "${INSTALL_CLI}" -eq 1 && -z "${BIN_SOURCE}" ]]; then
         echo "Building noble release binary..."

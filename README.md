@@ -51,7 +51,13 @@ No root privileges, `.env` files, third-party GNOME extensions, or persistent ba
 
 ## macOS (`v0.2.0` Apple Silicon)
 
-Download `Noble-v0.2.0-macos-arm64-adhoc.zip` from the [v0.2.0 GitHub Release](https://github.com/KidusAlemayehu/noble/releases/tag/v0.2.0) (requires macOS 13.0 Ventura or newer), or build locally with Xcode + Rust:
+Install on macOS 13.0 (Ventura) or newer using the same one-line installer (downloads `Noble.app` into `/Applications` or `~/Applications` without requiring Rust/Xcode on Apple Silicon; pass `--from-source` to build locally):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KidusAlemayehu/noble/main/packaging/install.sh | bash
+```
+
+Or download `Noble-v0.2.0-macos-arm64-adhoc.zip` manually from the [v0.2.0 GitHub Release](https://github.com/KidusAlemayehu/noble/releases/tag/v0.2.0), or build locally with Xcode + Rust:
 
 ```bash
 rustup target add aarch64-apple-darwin
