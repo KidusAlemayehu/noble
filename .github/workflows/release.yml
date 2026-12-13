@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Build Linux Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --prune --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release CLI binary
+        run: cargo build --release -p noble-cli
+
+      - name: Package Linux tarballs
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist/linux-pkg
+          cp target/release/noble dist/linux-pkg/
+          cp packaging/environment.d/60-noble.conf dist/linux-pkg/
+          cp packaging/install.sh dist/linux-pkg/
+          cp packaging/uninstall.sh dist/linux-pkg/
+          cp README.md LICENSE dist/linux-pkg/
+          tar -C dist/linux-pkg -czf "dist/noble-${TAG}-x86_64-unknown-linux-gnu.tar.gz" .
+          tar -C integrations/gnome -czf "dist/noble-gnome-${TAG}.tar.gz" .
+          rm -rf dist/linux-pkg
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS-linux.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS-linux.txt
+
+  build-macos:
+    name: Build macOS Bundle (Ad-Hoc)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --prune --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
+
+      - name: Check for macOS app sources
+        id: check
+        run: |
+          if [ -f "apps/noble-macos/Package.swift" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Rust Apple Silicon target
+        if: steps.check.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.check.outputs.present == 'true'
+
+      - name: Build Noble.app
+        if: steps.check.outputs.present == 'true'
+        run: ./apps/noble-macos/scripts/build_app.sh aarch64-apple-darwin
+
+      - name: Archive Noble.app
+        if: steps.check.outputs.present == 'true'
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          ditto -c -k --keepParent apps/noble-macos/dist/Noble.app "dist/Noble-${TAG}-macos-arm64-adhoc.zip"
+          (cd dist && shasum -a 256 *.zip > SHA256SUMS-macos.txt)
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.present == 'true'
+        with:
+          name: release-macos
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS-macos.txt
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-linux, build-macos]
+    if: always() && needs.build-linux.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
