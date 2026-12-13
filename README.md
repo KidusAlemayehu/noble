@@ -1,6 +1,6 @@
-# Noble — Ethiopian Calendar for Linux
+# Noble — Ethiopian Calendar for Linux & macOS
 
-Lightweight, memory-safe Ethiopian calendar engine, CLI, systemd environment integration, and GNOME desktop tooling written in Rust (`#![forbid(unsafe_code)]`).
+Lightweight, memory-safe Ethiopian calendar engine, CLI, GNOME desktop integration, and native macOS SwiftUI menu-bar utility written in Rust (`#![forbid(unsafe_code)]` in core and CLI).
 
 ## Architecture
 
@@ -8,7 +8,7 @@ Lightweight, memory-safe Ethiopian calendar engine, CLI, systemd environment int
 - [`crates/noble-ffi`](crates/noble-ffi): C-compatible static library exposing versioned JSON calendar operations over `noble-core` for native desktop bindings such as Swift/macOS.
 - [`apps/noble-cli`](apps/noble-cli): Lightweight CLI (`noble`) reading OS-provided `NOBLE_*` configuration once per process via `typedenv` (`0.2.1`, `default-features = false`).
 - [`apps/noble-ui`](apps/noble-ui): Native GTK4/Libadwaita monthly calendar application consuming `noble-core`, kept outside the CLI dependency graph.
-- [`apps/noble-macos`](apps/noble-macos): Native macOS SwiftUI menu-bar utility and calendar application backed by `noble-ffi` *(in progress — Rust FFI bridge tested on Linux; macOS `.app` build and UI verification pending on macOS/Xcode)*. See [apps/noble-macos/README.md](apps/noble-macos/README.md).
+- [`apps/noble-macos`](apps/noble-macos): Native macOS 13+ SwiftUI menu-bar utility (`MenuBarExtra`) and full calendar window backed by `noble-ffi` *(compiled and `swift test` verified on Apple Silicon CI; `Noble-v0.2.0-macos-arm64-adhoc.zip` available in [v0.2.0](https://github.com/KidusAlemayehu/noble/releases/tag/v0.2.0))*. See [apps/noble-macos/README.md](apps/noble-macos/README.md).
 - [`integrations/`](integrations): First-party GNOME Shell 45+ ESM extension ([`noble@iamkidus.et`](integrations/gnome)) (see [docs/GNOME_COMPATIBILITY.md](docs/GNOME_COMPATIBILITY.md)), plus legacy [Argos](integrations/argos/noble.1m.sh) and [Executor](integrations/executor/README.md) integrations.
 - [`packaging/`](packaging): Default `systemd` `environment.d` file ([`60-noble.conf`](packaging/environment.d/60-noble.conf)), user-level [`install.sh`](packaging/install.sh), and safe [`uninstall.sh`](packaging/uninstall.sh).
 
@@ -48,6 +48,18 @@ On GNOME Wayland, newly installed extensions are discovered when a new graphical
 2. Run `make enable-gnome` (or `gnome-extensions enable noble@iamkidus.et`).
 
 No root privileges, `.env` files, third-party GNOME extensions, or persistent background daemon are required. Existing user modifications in `60-noble.conf` are preserved on upgrade.
+
+## macOS (`v0.2.0` Apple Silicon)
+
+Download `Noble-v0.2.0-macos-arm64-adhoc.zip` from the [v0.2.0 GitHub Release](https://github.com/KidusAlemayehu/noble/releases/tag/v0.2.0) (requires macOS 13.0 Ventura or newer), or build locally with Xcode + Rust:
+
+```bash
+rustup target add aarch64-apple-darwin
+./apps/noble-macos/scripts/build_app.sh aarch64-apple-darwin
+open apps/noble-macos/dist/Noble.app
+```
+
+Note: Release `.app` builds are currently ad-hoc signed (not Apple Developer ID notarized). On first launch after downloading, right-click `Noble.app` -> **Open** (or run `xattr -cr Noble.app`). See [apps/noble-macos/README.md](apps/noble-macos/README.md) for Swift tests and details.
 
 ## Make Targets
 

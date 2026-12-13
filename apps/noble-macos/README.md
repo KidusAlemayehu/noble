@@ -72,6 +72,6 @@ Run on macOS from the repository root or `apps/noble-macos`:
 ## Verification Status & Known Limitations
 
 - **Verified on Linux (`x86_64-unknown-linux-gnu`)**: `crates/noble-core` and `crates/noble-ffi` compile cleanly with zero clippy warnings and pass all Rust FFI ownership, JSON schema, error handling, and calendar tests.
-- **Not yet compiled or UI-tested on macOS**: The SwiftUI application under `apps/noble-macos` has not yet been compiled with Xcode/Swiftc or executed on macOS.
+- **Verified on GitHub Actions `macos-latest` (Apple Silicon)**: `libnoble_ffi.a` compilation, `swift test` (`NobleTests`), and `Noble.app` bundling (`build_app.sh`) passed in CI (`49085500846`) and are published as an ad-hoc build in `v0.2.0`. Interactive GUI verification on a physical Mac desktop is still recommended before public notarized release.
 - **Intel (`x86_64-apple-darwin`) untested**: Universal / Intel bundling scripts are provided as a starting point, but Intel support is unverified until built and tested on an `x86_64-apple-darwin` target.
 - **Launch at Login (`SMAppService.mainApp`)**: Requires running from a bundled `Noble.app` rather than an unbundled `swift run` binary.
