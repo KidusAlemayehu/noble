@@ -39,11 +39,16 @@ jobs:
       - name: Workspace tests
         run: cargo test --workspace
 
-      - name: GNOME extension tests
-        run: make test-gnome
-
       - name: Release build check
         run: cargo build --release --workspace
+
+      - name: Install noble binary for GNOME extension tests
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          cp target/release/noble "$HOME/.local/bin/noble"
+
+      - name: GNOME extension tests
+        run: make test-gnome
 
   macos:
     name: macOS (FFI + SwiftUI)
