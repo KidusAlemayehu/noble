@@ -13,7 +13,12 @@ jobs:
     name: Build Linux Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --prune --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -48,7 +53,12 @@ jobs:
     name: Build macOS Bundle (Ad-Hoc)
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --prune --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
 
       - name: Check for macOS app sources
         id: check
