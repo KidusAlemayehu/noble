@@ -284,6 +284,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "noble-core",
+ "noble-events",
  "serde",
  "serde_json",
  "typedenv",
@@ -297,12 +298,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "noble-events"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "noble-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "noble-ffi"
 version = "0.2.0"
 dependencies = [
  "chrono",
  "chrono-tz",
  "noble-core",
+ "noble-events",
  "serde",
  "serde_json",
 ]
