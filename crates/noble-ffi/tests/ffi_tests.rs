@@ -287,3 +287,81 @@ fn repeated_ffi_allocation_and_free_stress() {
         assert_eq!(res["ok"], true);
     }
 }
+
+#[test]
+fn event_crud_month_integration_and_upcoming_reminders_over_ffi() {
+    let mut path = std::env::temp_dir();
+    path.push(format!("noble_ffi_evt_test_{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let path_str = path.to_string_lossy().to_string();
+
+    let created = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "create_event",
+        "store_path": path_str,
+        "title": "Coffee Ceremony",
+        "description": "Family gathering",
+        "start_date": "2019-04-10",
+        "start_time": "14:00",
+        "duration_minutes": 90,
+        "recurrence": {
+            "frequency": "monthly",
+            "interval": 1,
+            "end_type": "never"
+        },
+        "reminders": [{"kind": "minutes_before", "minutes": 30}],
+        "reminders_enabled": true
+    }).to_string());
+    assert_eq!(created["ok"], true);
+    let event_id = created["data"]["event"]["id"].as_str().unwrap().to_string();
+
+    let listed = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "list_events",
+        "store_path": path_str,
+        "filter": "recurring"
+    }).to_string());
+    assert_eq!(listed["ok"], true);
+    assert_eq!(listed["data"]["events"].as_array().unwrap().len(), 1);
+
+    let month = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "get_month",
+        "store_path": path_str,
+        "year": 2019,
+        "month": 5
+    }).to_string());
+    assert_eq!(month["ok"], true);
+    let day10 = &month["data"]["days"][9];
+    assert_eq!(day10["events"][0]["title"], "Coffee Ceremony");
+
+    let settings = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "set_reminder_settings",
+        "store_path": path_str,
+        "reminders_enabled": false,
+        "default_reminder_minutes": 20
+    }).to_string());
+    assert_eq!(settings["ok"], true);
+    assert_eq!(settings["data"]["reminders_enabled"], false);
+
+    let upcoming = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "get_upcoming_reminders",
+        "store_path": path_str,
+        "horizon_days": 30
+    }).to_string());
+    assert_eq!(upcoming["ok"], true);
+    assert!(upcoming["data"]["reminders"].as_array().unwrap().is_empty());
+
+    let deleted = call_ffi(&serde_json::json!({
+        "schema_version": 1,
+        "operation": "delete_event",
+        "store_path": path_str,
+        "event_id": event_id
+    }).to_string());
+    assert_eq!(deleted["ok"], true);
+    assert_eq!(deleted["data"]["deleted"], true);
+
+    let _ = std::fs::remove_file(&path);
+}

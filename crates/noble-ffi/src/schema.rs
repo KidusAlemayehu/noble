@@ -1,5 +1,6 @@
 //! Versioned JSON request/response structures for the Noble FFI boundary.
 
+use noble_events::{RecurrenceInput, ReminderInput, ScheduledReminder, StoredEvent};
 use serde::{Deserialize, Serialize};
 
 pub const JSON_SCHEMA_VERSION: u32 = 1;
@@ -26,6 +27,21 @@ pub struct FfiRequest {
     pub calendar: Option<String>,
     pub from: Option<String>,
     pub upcoming_only: Option<bool>,
+    pub store_path: Option<String>,
+    pub event_id: Option<String>,
+    pub filter: Option<String>,
+    pub search: Option<String>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub start_date: Option<String>,
+    pub start_time: Option<Option<String>>,
+    pub duration_minutes: Option<Option<u32>>,
+    pub recurrence: Option<Option<RecurrenceInput>>,
+    pub reminders: Option<Vec<ReminderInput>>,
+    pub reminders_enabled: Option<bool>,
+    pub default_reminder_minutes: Option<u32>,
+    pub horizon_days: Option<i64>,
+    pub limit: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -151,6 +167,53 @@ pub struct MonthDayDto {
     pub is_today: bool,
     pub holidays: Vec<HolidayDto>,
     pub fasting: Vec<FastingDto>,
+    #[serde(default)]
+    pub events: Vec<EventOccurrenceDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct EventOccurrenceDto {
+    pub event_id: String,
+    pub title: String,
+    pub description: String,
+    pub start_time: Option<String>,
+    pub duration_minutes: Option<u32>,
+    pub recurring: bool,
+    pub reminders_enabled: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EventListResponseDto {
+    pub schema_version: u32,
+    pub reminders_enabled: bool,
+    pub default_reminder_minutes: u32,
+    pub events: Vec<StoredEvent>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EventMutationDto {
+    pub schema_version: u32,
+    pub event: StoredEvent,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DeleteEventDto {
+    pub schema_version: u32,
+    pub deleted: bool,
+    pub event_id: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReminderSettingsDto {
+    pub schema_version: u32,
+    pub reminders_enabled: bool,
+    pub default_reminder_minutes: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UpcomingRemindersDto {
+    pub schema_version: u32,
+    pub reminders: Vec<ScheduledReminder>,
 }
 
 #[derive(Debug, Serialize)]

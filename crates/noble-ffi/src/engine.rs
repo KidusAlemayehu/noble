@@ -8,15 +8,20 @@ use noble_core::{
         format_ethiopian_date, format_gregorian_date, gregorian_month_name, month_name,
         weekday_name, weekday_short_name,
     },
-    numerals::format_number,
+    numerals::format_number, occurrences_in_range,
+};
+use noble_events::{
+    CreateEventInput, EventFilter, EventStore, TimeZoneSpec, UpdateEventInput,
+    compute_upcoming_reminders,
 };
 use serde::Serialize;
 
 use crate::{
     schema::{
-        CapabilitiesDto, ConfigDto, ConvertDto, DateReportDto, FastingDto, FfiErrorEnvelope,
+        CapabilitiesDto, ConfigDto, ConvertDto, DateReportDto, DeleteEventDto, EventListResponseDto,
+        EventMutationDto, EventOccurrenceDto, FastingDto, FfiErrorEnvelope,
         FfiRequest, FfiSuccessEnvelope, HolidayDto, HolidaysListDto, JSON_SCHEMA_VERSION,
-        MonthCalendarDto, MonthDayDto, TimeDto,
+        MonthCalendarDto, MonthDayDto, ReminderSettingsDto, TimeDto, UpcomingRemindersDto,
     },
     timezone::{TimeZoneMode, resolve_now},
 };
@@ -87,6 +92,12 @@ fn handle_request(raw: &str) -> Result<String, EngineError> {
                 "get_month",
                 "get_holidays",
                 "convert_date",
+                "list_events",
+                "create_event",
+                "update_event",
+                "delete_event",
+                "set_reminder_settings",
+                "get_upcoming_reminders",
             ],
             min_holiday_limit: 1,
             max_holiday_limit: 100,
@@ -181,7 +192,7 @@ fn handle_request(raw: &str) -> Result<String, EngineError> {
                     ));
                 }
             };
-            ok_json(build_month_calendar(year, month, snap.ethiopian, &opts)?)
+            ok_json(build_month_calendar(year, month, snap.ethiopian, &opts, req.store_path.as_deref())?)
         }
         "get_holidays" => {
             let snap = resolve_now(opts.timezone)
@@ -254,6 +265,112 @@ fn handle_request(raw: &str) -> Result<String, EngineError> {
                 ),
                 gregorian: greg.to_string(),
                 gregorian_formatted: format_gregorian_date(greg, opts.locale),
+            })
+        }
+        "list_events" => {
+            let store = open_event_store(req.store_path.as_deref())?;
+            let snap = resolve_now(opts.timezone)
+                .map_err(|e| EngineError::new("clock_resolution_failed", e))?;
+            let filter = EventFilter::parse(req.filter.as_deref().unwrap_or("all"))
+                .map_err(|e| EngineError::new("invalid_parameters", e.to_string()))?;
+            let events = store
+                .list_events(filter, snap.ethiopian, req.search.as_deref())
+                .map_err(|e| EngineError::new("event_store_error", e.to_string()))?;
+            ok_json(EventListResponseDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                reminders_enabled: store.data().reminders_enabled,
+                default_reminder_minutes: store.data().default_reminder_minutes,
+                events,
+            })
+        }
+        "create_event" => {
+            let mut store = open_event_store(req.store_path.as_deref())?;
+            let title = req.title.clone().ok_or_else(|| {
+                EngineError::new("missing_field", "`title` is required for `create_event`")
+            })?;
+            let start_date = req.start_date.clone().ok_or_else(|| {
+                EngineError::new("missing_field", "`start_date` is required for `create_event`")
+            })?;
+            let event = store
+                .create_event(CreateEventInput {
+                    title,
+                    description: req.description.clone().unwrap_or_default(),
+                    start_date,
+                    start_time: req.start_time.clone().flatten(),
+                    duration_minutes: req.duration_minutes.flatten(),
+                    recurrence: req.recurrence.clone().flatten(),
+                    reminders: req.reminders.clone().unwrap_or_default(),
+                    reminders_enabled: req.reminders_enabled.unwrap_or(true),
+                })
+                .map_err(|e| EngineError::new("event_validation_error", e.to_string()))?;
+            ok_json(EventMutationDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                event,
+            })
+        }
+        "update_event" => {
+            let mut store = open_event_store(req.store_path.as_deref())?;
+            let id = req.event_id.clone().ok_or_else(|| {
+                EngineError::new("missing_field", "`event_id` is required for `update_event`")
+            })?;
+            let event = store
+                .update_event(UpdateEventInput {
+                    id,
+                    title: req.title.clone(),
+                    description: req.description.clone(),
+                    start_date: req.start_date.clone(),
+                    start_time: req.start_time.clone(),
+                    duration_minutes: req.duration_minutes,
+                    recurrence: req.recurrence.clone(),
+                    reminders: req.reminders.clone(),
+                    reminders_enabled: req.reminders_enabled,
+                })
+                .map_err(|e| EngineError::new("event_validation_error", e.to_string()))?;
+            ok_json(EventMutationDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                event,
+            })
+        }
+        "delete_event" => {
+            let mut store = open_event_store(req.store_path.as_deref())?;
+            let id = req.event_id.clone().ok_or_else(|| {
+                EngineError::new("missing_field", "`event_id` is required for `delete_event`")
+            })?;
+            let deleted = store
+                .delete_event(&id)
+                .map_err(|e| EngineError::new("event_store_error", e.to_string()))?;
+            ok_json(DeleteEventDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                deleted,
+                event_id: id,
+            })
+        }
+        "set_reminder_settings" => {
+            let mut store = open_event_store(req.store_path.as_deref())?;
+            store
+                .set_global_reminder_settings(req.reminders_enabled, req.default_reminder_minutes)
+                .map_err(|e| EngineError::new("event_validation_error", e.to_string()))?;
+            ok_json(ReminderSettingsDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                reminders_enabled: store.data().reminders_enabled,
+                default_reminder_minutes: store.data().default_reminder_minutes,
+            })
+        }
+        "get_upcoming_reminders" => {
+            let store = open_event_store(req.store_path.as_deref())?;
+            let tz = TimeZoneSpec::parse(&opts.timezone.to_string())
+                .map_err(|e| EngineError::new("invalid_config", e.to_string()))?;
+            let now_epoch = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| i64::try_from(d.as_secs()).unwrap_or(0))
+                .unwrap_or(0);
+            let horizon_days = req.horizon_days.unwrap_or(30).clamp(1, 366);
+            let limit = req.limit.unwrap_or(60).clamp(1, 200);
+            let reminders = compute_upcoming_reminders(&store, tz, now_epoch, horizon_days, limit)
+                .map_err(|e| EngineError::new("reminder_schedule_error", e.to_string()))?;
+            ok_json(UpcomingRemindersDto {
+                schema_version: JSON_SCHEMA_VERSION,
+                reminders,
             })
         }
         other => Err(EngineError::new(
@@ -458,11 +575,20 @@ fn build_date_report(
     })
 }
 
+fn open_event_store(path: Option<&str>) -> Result<EventStore, EngineError> {
+    match path {
+        Some(p) if !p.trim().is_empty() => EventStore::open(p),
+        _ => EventStore::open_default(),
+    }
+    .map_err(|e| EngineError::new("event_store_error", e.to_string()))
+}
+
 fn build_month_calendar(
     year: i32,
     month: u8,
     today: EthiopianDate,
     opts: &ResolvedOptions,
+    store_path: Option<&str>,
 ) -> Result<MonthCalendarDto, EngineError> {
     let month_enum = EthiopianMonth::from_number(month).ok_or_else(|| {
         EngineError::new(
@@ -534,6 +660,29 @@ fn build_month_calendar(
         Vec::new()
     };
 
+    let store = open_event_store(store_path).ok();
+    let mut month_occurrences: Vec<(EthiopianDate, EventOccurrenceDto)> = Vec::new();
+    if let Some(st) = &store {
+        for ev in &st.data().events {
+            if let Ok(domain) = ev.to_domain() {
+                for occ in occurrences_in_range(&domain, first_day, last_day) {
+                    month_occurrences.push((
+                        occ.occurrence_date,
+                        EventOccurrenceDto {
+                            event_id: domain.id.clone(),
+                            title: domain.title.clone(),
+                            description: domain.description.clone(),
+                            start_time: ev.start_time.clone(),
+                            duration_minutes: domain.duration_minutes,
+                            recurring: domain.recurrence.is_some(),
+                            reminders_enabled: domain.reminders_enabled,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+
     let mut days = Vec::with_capacity(usize::from(days_in_month));
     for d in 1..=days_in_month {
         let date = EthiopianDate::new(year, month, d)
@@ -570,6 +719,11 @@ fn build_month_calendar(
             is_today: date == today,
             holidays: day_holidays,
             fasting: day_fasting,
+            events: month_occurrences
+                .iter()
+                .filter(|(d_occ, _)| *d_occ == date)
+                .map(|(_, dto)| dto.clone())
+                .collect(),
         });
     }
 
