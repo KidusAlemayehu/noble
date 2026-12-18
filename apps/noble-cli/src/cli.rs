@@ -13,6 +13,53 @@ pub enum ConvertDirection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EventsCommand {
+    List {
+        filter: String,
+        search: Option<String>,
+        store_path: Option<String>,
+    },
+    Add {
+        title: String,
+        description: Option<String>,
+        date: String,
+        ethiopian_input: bool,
+        time: Option<String>,
+        duration: Option<u32>,
+        repeat: Option<String>,
+        interval: u16,
+        count: Option<u32>,
+        until: Option<String>,
+        remind_minutes: Vec<u32>,
+        no_reminders: bool,
+        store_path: Option<String>,
+    },
+    Delete {
+        id: String,
+        store_path: Option<String>,
+    },
+    Settings {
+        reminders_enabled: Option<bool>,
+        default_remind_minutes: Option<u32>,
+        store_path: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RemindersCommand {
+    Upcoming {
+        days: i64,
+        limit: usize,
+        store_path: Option<String>,
+    },
+    Dispatch {
+        dry_run: bool,
+        grace_secs: i64,
+        store_path: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Today,
     Date {
@@ -33,6 +80,8 @@ pub enum Command {
         date: String,
         direction: ConvertDirection,
     },
+    Events(EventsCommand),
+    Reminders(RemindersCommand),
     Argos,
     Version,
     Help,
@@ -69,6 +118,8 @@ COMMANDS:
     month [YEAR MONTH]       Show an Ethiopian monthly calendar grid
     holidays [YEAR]          List Ethiopian holidays for YEAR (default: current year)
     convert <YYYY-MM-DD>     Convert between Gregorian and Ethiopian dates
+    events <subcommand>      Manage personal events (list, add, delete, settings)
+    reminders <subcommand>   Inspect or dispatch due reminders (upcoming, dispatch)
     help                     Show this help message
 
 OPTIONS:
@@ -106,6 +157,22 @@ where
             .into_string()
             .map_err(|_| CliError("command-line arguments must be valid UTF-8".to_string()))?;
         raw.push(s);
+    }
+
+    if raw.iter().any(|t| t == "-h" || t == "--help") {
+        return Ok(CliArgs {
+            command: Command::Help,
+            overrides: ConfigOverrides::default(),
+            json: false,
+        });
+    }
+    if let Some(pos) = raw.iter().position(|t| !t.starts_with("-")) {
+        if raw[pos] == "events" {
+            return parse_events_subcommand(&raw);
+        }
+        if raw[pos] == "reminders" {
+            return parse_reminders_subcommand(&raw);
+        }
     }
 
     let mut overrides = ConfigOverrides::default();
@@ -340,4 +407,143 @@ fn parse_to_dir(val: &str) -> Result<ConvertDirection, CliError> {
             "invalid `--to` calendar `{other}` (expected `eth` or `greg`)"
         ))),
     }
+}
+
+fn parse_events_subcommand(raw: &[String]) -> Result<CliArgs, CliError> {
+    let mut overrides = ConfigOverrides::default();
+    let mut json = false;
+    let mut pos: Vec<String> = Vec::new();
+    let mut filter = "all".to_string();
+    let mut search: Option<String> = None;
+    let mut store_path: Option<String> = None;
+    let mut title: Option<String> = None;
+    let mut description: Option<String> = None;
+    let mut date: Option<String> = None;
+    let mut ethiopian_input = false;
+    let mut time: Option<String> = None;
+    let mut duration: Option<u32> = None;
+    let mut repeat: Option<String> = None;
+    let mut interval: u16 = 1;
+    let mut count: Option<u32> = None;
+    let mut until: Option<String> = None;
+    let mut remind_minutes: Vec<u32> = Vec::new();
+    let mut no_reminders = false;
+    let mut reminders_enabled: Option<bool> = None;
+    let mut default_remind_minutes: Option<u32> = None;
+
+    let mut i = 0;
+    while i < raw.len() {
+        let tok = raw[i].as_str();
+        match tok {
+            "--json" => json = true,
+            "--ethiopian" => ethiopian_input = true,
+            "--no-reminders" => no_reminders = true,
+            "--enable-reminders" => reminders_enabled = Some(true),
+            "--disable-reminders" => reminders_enabled = Some(false),
+            "-l" | "--locale" => overrides.locale = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "-z" | "--timezone" => overrides.timezone = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "--filter" => filter = next_val_slice(raw, &mut i, tok)?.to_string(),
+            "--search" => search = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--store" => store_path = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--title" => title = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--description" => description = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--date" => date = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--time" => time = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--duration" => duration = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "--repeat" => repeat = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--interval" => interval = parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?,
+            "--count" => count = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "--until" => until = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            "--remind" => remind_minutes.push(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "--default-remind" => default_remind_minutes = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            other if other.starts_with("-") => return Err(CliError(format!("unknown option `{other}` for `events`"))),
+            p => pos.push(p.to_string()),
+        }
+        i += 1;
+    }
+
+    let sub = pos.get(1).map(String::as_str).unwrap_or("list");
+    let cmd = match sub {
+        "list" => EventsCommand::List { filter, search, store_path },
+        "add" => EventsCommand::Add {
+            title: title.ok_or_else(|| CliError("`events add` requires `--title`".into()))?,
+            description,
+            date: date.ok_or_else(|| CliError("`events add` requires `--date YYYY-MM-DD`".into()))?,
+            ethiopian_input,
+            time,
+            duration,
+            repeat,
+            interval,
+            count,
+            until,
+            remind_minutes,
+            no_reminders,
+            store_path,
+        },
+        "delete" => {
+            let id = pos.get(2).cloned().ok_or_else(|| CliError("`events delete` requires `<ID>`".into()))?;
+            EventsCommand::Delete { id, store_path }
+        }
+        "settings" => EventsCommand::Settings {
+            reminders_enabled,
+            default_remind_minutes,
+            store_path,
+        },
+        other => return Err(CliError(format!("unknown `events` subcommand `{other}` (expected list, add, delete, or settings)"))),
+    };
+
+    Ok(CliArgs {
+        command: Command::Events(cmd),
+        overrides,
+        json,
+    })
+}
+
+fn parse_reminders_subcommand(raw: &[String]) -> Result<CliArgs, CliError> {
+    let mut overrides = ConfigOverrides::default();
+    let mut json = false;
+    let mut pos: Vec<String> = Vec::new();
+    let mut days: i64 = 30;
+    let mut limit: usize = 60;
+    let mut dry_run = false;
+    let mut grace_secs: i64 = 120;
+    let mut store_path: Option<String> = None;
+
+    let mut i = 0;
+    while i < raw.len() {
+        let tok = raw[i].as_str();
+        match tok {
+            "--json" => json = true,
+            "--dry-run" => dry_run = true,
+            "-l" | "--locale" => overrides.locale = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "-z" | "--timezone" => overrides.timezone = Some(parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?),
+            "--days" => days = parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?,
+            "--limit" => limit = parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?,
+            "--grace-secs" => grace_secs = parse_flag_val(tok, next_val_slice(raw, &mut i, tok)?)?,
+            "--store" => store_path = Some(next_val_slice(raw, &mut i, tok)?.to_string()),
+            other if other.starts_with("-") => return Err(CliError(format!("unknown option `{other}` for `reminders`"))),
+            p => pos.push(p.to_string()),
+        }
+        i += 1;
+    }
+
+    let sub = pos.get(1).map(String::as_str).unwrap_or("upcoming");
+    let cmd = match sub {
+        "upcoming" => RemindersCommand::Upcoming { days, limit, store_path },
+        "dispatch" => RemindersCommand::Dispatch { dry_run, grace_secs, store_path },
+        other => return Err(CliError(format!("unknown `reminders` subcommand `{other}` (expected upcoming or dispatch)"))),
+    };
+
+    Ok(CliArgs {
+        command: Command::Reminders(cmd),
+        overrides,
+        json,
+    })
+}
+
+fn next_val_slice<'a>(raw: &'a [String], idx: &mut usize, flag: &str) -> Result<&'a str, CliError> {
+    *idx += 1;
+    raw.get(*idx)
+        .map(String::as_str)
+        .ok_or_else(|| CliError(format!("option `{flag}` requires a value")))
 }

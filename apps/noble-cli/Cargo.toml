@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 noble-core = { path = "../../crates/noble-core" }
+noble-events = { path = "../../crates/noble-events" }
 typedenv = { version = "0.2.1", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 chrono-tz = "0.10"

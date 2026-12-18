@@ -201,3 +201,52 @@ fn convert_holidays_argos_and_version_commands() {
     assert!(ver.status.success());
     assert!(String::from_utf8_lossy(&ver.stdout).starts_with("noble "));
 }
+
+#[test]
+fn cli_events_and_reminders_dry_run_lifecycle() {
+    let mut store = std::env::temp_dir();
+    store.push(format!("noble_cli_ev_{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&store);
+    let store_str = store.to_string_lossy().to_string();
+
+    let add = std::process::Command::new(env!("CARGO_BIN_EXE_noble"))
+        .args([
+            "--json",
+            "events",
+            "add",
+            "--store",
+            &store_str,
+            "--title",
+            "CLI Reminder Test",
+            "--date",
+            "2019-04-15",
+            "--ethiopian",
+            "--time",
+            "10:00",
+            "--repeat",
+            "weekly",
+            "--remind",
+            "15",
+        ])
+        .output()
+        .unwrap();
+    assert!(add.status.success());
+    let add_stdout = String::from_utf8_lossy(&add.stdout);
+    assert!(add_stdout.contains("CLI Reminder Test"));
+
+    let list = std::process::Command::new(env!("CARGO_BIN_EXE_noble"))
+        .args(["--json", "events", "list", "--store", &store_str, "--filter", "recurring"])
+        .output()
+        .unwrap();
+    assert!(list.status.success());
+    assert!(String::from_utf8_lossy(&list.stdout).contains("CLI Reminder Test"));
+
+    let dispatch = std::process::Command::new(env!("CARGO_BIN_EXE_noble"))
+        .args(["--json", "reminders", "dispatch", "--store", &store_str, "--dry-run"])
+        .output()
+        .unwrap();
+    assert!(dispatch.status.success());
+    assert!(String::from_utf8_lossy(&dispatch.stdout).contains("\"dry_run\": true"));
+
+    let _ = std::fs::remove_file(&store);
+}

@@ -1,6 +1,7 @@
 //! Machine-readable JSON output with an explicit versioned schema.
 
 use noble_core::{
+    occurrences_in_range,
     DateFormat, EthiopianDate, EthiopianMonth, EthiopianTime, FastingPeriod, GregorianDate,
     Holiday, Locale, WeekStart, Weekday,
     holidays::{fasting_on_date, holidays_in_year},
@@ -12,7 +13,7 @@ use noble_core::{
 };
 use serde::Serialize;
 
-use crate::{cli::ConvertDirection, config::AppConfig};
+use crate::{cli::ConvertDirection, commands::events::open_store, config::AppConfig};
 
 pub const JSON_SCHEMA_VERSION: u32 = 1;
 
@@ -94,6 +95,19 @@ struct MonthDayDto {
     is_today: bool,
     holidays: Vec<HolidayDto>,
     fasting: Vec<FastingDto>,
+    #[serde(default)]
+    events: Vec<MonthEventDto>,
+}
+
+#[derive(Clone, Serialize)]
+struct MonthEventDto {
+    event_id: String,
+    title: String,
+    description: String,
+    start_time: Option<String>,
+    duration_minutes: Option<u32>,
+    recurring: bool,
+    reminders_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -262,6 +276,29 @@ pub fn render_month(
         .filter(|h| h.date.month_number() == month)
         .collect();
 
+    let last_day = EthiopianDate::new(year, month, days_in_month).map_err(|e| e.to_string())?;
+    let mut month_events: Vec<(EthiopianDate, MonthEventDto)> = Vec::new();
+    if let Ok(store) = open_store(None) {
+        for ev in &store.data().events {
+            if let Ok(domain) = ev.to_domain() {
+                for occ in occurrences_in_range(&domain, first_day, last_day) {
+                    month_events.push((
+                        occ.occurrence_date,
+                        MonthEventDto {
+                            event_id: domain.id.clone(),
+                            title: domain.title.clone(),
+                            description: domain.description.clone(),
+                            start_time: ev.start_time.clone(),
+                            duration_minutes: domain.duration_minutes,
+                            recurring: domain.recurrence.is_some(),
+                            reminders_enabled: domain.reminders_enabled,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+
     let mut days = Vec::with_capacity(usize::from(days_in_month));
     for d in 1..=days_in_month {
         let date = EthiopianDate::new(year, month, d).expect("validated day");
@@ -294,6 +331,11 @@ pub fn render_month(
             is_today: date == today,
             holidays: day_holidays,
             fasting: day_fasting,
+            events: month_events
+                .iter()
+                .filter(|(d_occ, _)| *d_occ == date)
+                .map(|(_, dto)| dto.clone())
+                .collect(),
         });
     }
 

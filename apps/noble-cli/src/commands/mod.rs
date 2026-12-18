@@ -1,5 +1,7 @@
 //! Command execution and timezone-aware date/time resolution.
 
+pub mod events;
+
 use chrono::{Datelike, Local, Timelike, Utc};
 use noble_core::{
     EthiopianDate, EthiopianTime, GregorianDate,
@@ -232,6 +234,11 @@ pub fn execute(args: &CliArgs, cfg: &AppConfig) -> Result<String, String> {
                 Ok(output::text::render_convert(eth, greg, *direction, cfg))
             }
         }
+        Command::Events(ev_cmd) => {
+            let snap = resolve_now(cfg.timezone)?;
+            events::execute_events(ev_cmd, args.json, cfg, snap.ethiopian)
+        }
+        Command::Reminders(rem_cmd) => events::execute_reminders(rem_cmd, args.json, cfg),
         Command::Argos => {
             let snap = resolve_now(cfg.timezone)?;
             let today_holidays = if cfg.show_holidays {
