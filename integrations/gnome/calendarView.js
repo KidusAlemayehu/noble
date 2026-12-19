@@ -287,6 +287,25 @@ export class CalendarPopupView {
         });
         this.actor.add_child(this._refreshCardBtn);
 
+        if (this._callbacks.onOpenPreferences) {
+            this._prefsCardLabel = new St.Label({
+                text: "Preferences",
+                x_align: Clutter.ActorAlign.START,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this._prefsCardBtn = new St.Button({
+                style_class: "noble-card-btn",
+                can_focus: true,
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
+                child: this._prefsCardLabel,
+            });
+            this._connect(this._prefsCardBtn, "clicked", () => {
+                this._callbacks.onOpenPreferences?.();
+            });
+            this.actor.add_child(this._prefsCardBtn);
+        }
+
         if (this._callbacks.hasUiApp) {
             this._openUiCardLabel = new St.Label({
                 text: 'Open Noble Calendar',
@@ -463,11 +482,13 @@ export class CalendarPopupView {
                     x_align: Clutter.ActorAlign.CENTER,
                 })
             );
-            if (dayObj.holidays && dayObj.holidays.length > 0) {
+            const hasHoliday = dayObj.holidays && dayObj.holidays.length > 0;
+            const hasEvent = this._showEvents && dayObj.events && dayObj.events.length > 0;
+            if (hasHoliday || hasEvent) {
                 cellBox.add_child(
                     new St.Label({
                         text: '•',
-                        style_class: 'noble-day-dot',
+                        style_class: hasHoliday ? 'noble-day-dot' : 'noble-day-event-dot',
                         x_align: Clutter.ActorAlign.CENTER,
                     })
                 );
@@ -528,6 +549,12 @@ export class CalendarPopupView {
         }
         for (const f of dayObj.fasting ?? []) {
             notes.push(`• ${f.name}`);
+        }
+        if (this._showEvents) {
+            for (const ev of dayObj.events ?? []) {
+                const tm = ev.start_time ? `${ev.start_time} ` : "";
+                notes.push(`• ${tm}${ev.title}`);
+            }
         }
         if (notes.length > 0) {
             this._dayCardNotes.style_class = 'noble-list-item';

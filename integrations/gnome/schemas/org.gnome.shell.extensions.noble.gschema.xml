@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.noble" path="/org/gnome/shell/extensions/noble/">
+    <key name="locale" type="s">
+      <default>'system'</default>
+      <summary>Display locale override</summary>
+      <description>Display language override ('system', 'am', or 'en').</description>
+    </key>
+    <key name="numerals" type="s">
+      <default>'system'</default>
+      <summary>Numeral system override</summary>
+      <description>Numeral script override ('system', 'geez', or 'arabic').</description>
+    </key>
+    <key name="show-events" type="b">
+      <default>true</default>
+      <summary>Show personal events in calendar</summary>
+      <description>Whether personal events and event indicators appear in the GNOME Shell popup.</description>
+    </key>
+    <key name="reminders-enabled" type="b">
+      <default>true</default>
+      <summary>Enable event reminders</summary>
+      <description>Global toggle controlling desktop notifications for upcoming events.</description>
+    </key>
+    <key name="default-reminder-minutes" type="i">
+      <range min="0" max="43200"/>
+      <default>15</default>
+      <summary>Default reminder offset in minutes</summary>
+      <description>Default minutes before an event to trigger a desktop notification.</description>
+    </key>
+  </schema>
+</schemalist>

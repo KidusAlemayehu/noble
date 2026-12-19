@@ -5,7 +5,11 @@ import {NoblePanelIndicator} from './panel.js';
 
 export default class NobleExtension extends Extension {
     enable() {
-        this._indicator = new NoblePanelIndicator();
+        const settings = this.getSettings();
+        this._indicator = new NoblePanelIndicator({
+            settings,
+            onOpenPreferences: () => this.openPreferences(),
+        });
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 

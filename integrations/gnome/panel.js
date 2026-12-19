@@ -38,9 +38,15 @@ export const NoblePanelIndicator = GObject.registerClass(
             this._monthRequestId = 0;
             this._viewYear = null;
             this._viewMonth = null;
+            this._settings = options.settings ?? null;
+            this._onOpenPreferences = options.onOpenPreferences ?? null;
+            this._settingsSignalId = 0;
+            this._showEvents = this._settings ? this._settings.get_boolean("show-events") : true;
+            const savedLoc = this._settings ? this._settings.get_string("locale") : "system";
+            const savedNum = this._settings ? this._settings.get_string("numerals") : "system";
             this._overrides = {
-                locale: null,
-                numerals: null,
+                locale: savedLoc && savedLoc !== "system" ? savedLoc : null,
+                numerals: savedNum && savedNum !== "system" ? savedNum : null,
             };
 
             this._panelLabel = new St.Label({
@@ -51,6 +57,17 @@ export const NoblePanelIndicator = GObject.registerClass(
             this.add_child(this._panelLabel);
 
             this._buildPopup();
+            if (this._settings) {
+                this._settingsSignalId = this._settings.connect("changed", () => {
+                    const loc = this._settings.get_string("locale");
+                    const num = this._settings.get_string("numerals");
+                    this._showEvents = this._settings.get_boolean("show-events");
+                    this._overrides.locale = loc && loc !== "system" ? loc : null;
+                    this._overrides.numerals = num && num !== "system" ? num : null;
+                    this.refreshToday(true);
+                    this.refreshMonth(this._viewYear, this._viewMonth);
+                });
+            }
             this._connectSignals();
             this.refreshToday();
             this._scheduleRefresh(this._dateIntervalSec);
@@ -73,13 +90,23 @@ export const NoblePanelIndicator = GObject.registerClass(
                 },
                 onSelectNumerals: numerals => {
                     this._overrides.numerals = numerals;
+                    if (this._settings) {
+                        this._settings.set_string("numerals", numerals);
+                    }
                     this.refreshToday(true);
                     this.refreshMonth(this._viewYear, this._viewMonth);
                 },
                 onSelectLocale: locale => {
                     this._overrides.locale = locale;
+                    if (this._settings) {
+                        this._settings.set_string("locale", locale);
+                    }
                     this.refreshToday(true);
                     this.refreshMonth(this._viewYear, this._viewMonth);
+                },
+                onOpenPreferences: () => {
+                    this.menu.close();
+                    this._onOpenPreferences?.();
                 },
                 onRefresh: () => {
                     this.refreshToday(true);

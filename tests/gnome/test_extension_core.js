@@ -217,7 +217,38 @@ async function runTests() {
     assertEq(defaultFallback.envSource, 'defaults', 'ultimate fallback to built-in defaults');
     assertEq(createNobleLauncher(null) instanceof Gio.SubprocessLauncher, true, 'launcher created');
 
-    print('ALL_GJS_CORE_TESTS_PASSED (10/10)');
+    // 11. Month payload with personal events preserves Day.events array
+    const pagumeDays = [1, 2, 3, 4, 5].map(day => ({
+        ethiopian: {year: 2019, month: 13, day},
+        gregorian: {year: 2027, month: 9, day: 5 + day},
+        ethiopian_day_display: String(day),
+        gregorian_day_display: `Sep ${5 + day}`,
+        is_today: day === 1,
+        holidays: [],
+        events: day === 1 ? [{
+            id: 'evt-1',
+            title: 'Team Sync',
+            description: 'Weekly review',
+            time_display: '10:00',
+            duration_minutes: 30,
+            is_recurring: true,
+        }] : [],
+    }));
+    const monthWithEvents = validateMonthPayload(JSON.stringify({
+        schema_version: 1,
+        year: 2019,
+        month: 13,
+        title: 'Pagume 2019',
+        weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        leading_empty_days: 1,
+        days: pagumeDays,
+        upcoming_holidays: [],
+        active_fasting: null,
+    }));
+    assertEq(monthWithEvents.days[0].events.length, 1, 'month day preserves events');
+    assertEq(monthWithEvents.days[0].events[0].title, 'Team Sync', 'event title preserved');
+
+    print('ALL_GJS_CORE_TESTS_PASSED (11/11)');
 }
 
 const loop = new GLib.MainLoop(null, false);

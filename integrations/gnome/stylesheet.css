@@ -214,3 +214,10 @@
     font-size: 0.85em;
     padding: 0 6px;
 }
+
+.noble-day-event-dot {
+    font-size: 0.55em;
+    line-height: 0.5em;
+    color: #62a0ea;
+    text-align: center;
+}
