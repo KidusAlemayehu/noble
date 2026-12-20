@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Noble event reminders every minute
+
+[Timer]
+OnCalendar=*:0/1
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

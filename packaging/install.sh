@@ -262,6 +262,17 @@ if [[ "${INSTALL_CLI}" -eq 1 ]]; then
         install -m 0644 "${ENV_SRC}" "${ENV_DEST}"
         echo "Installed default configuration: ${ENV_DEST}"
     fi
+    if [[ -d "${SCRIPT_DIR}/systemd" ]]; then
+        SYSTEMD_USER_DIR="${CONFIG_HOME}/systemd/user"
+        mkdir -p "${SYSTEMD_USER_DIR}"
+        install -m 0644 "${SCRIPT_DIR}/systemd/noble-reminders.service" "${SYSTEMD_USER_DIR}/noble-reminders.service"
+        install -m 0644 "${SCRIPT_DIR}/systemd/noble-reminders.timer" "${SYSTEMD_USER_DIR}/noble-reminders.timer"
+        if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
+            systemctl --user daemon-reload >/dev/null 2>&1 || true
+            systemctl --user enable --now noble-reminders.timer >/dev/null 2>&1 || true
+        fi
+        echo "Installed user reminder timer: ${SYSTEMD_USER_DIR}/noble-reminders.timer"
+    fi
 fi
 
 if [[ "${INSTALL_UI}" -eq 1 ]]; then
@@ -282,9 +293,16 @@ if [[ "${INSTALL_GNOME}" -eq 1 ]]; then
         NEW_INSTALL=1
     fi
     mkdir -p "${GNOME_EXT_DIR}"
-    for f in metadata.json extension.js panel.js calendarView.js runner.js env.js schema.js stylesheet.css; do
+    for f in metadata.json extension.js prefs.js panel.js calendarView.js runner.js env.js schema.js stylesheet.css; do
         install -m 0644 "${GNOME_SRC}/${f}" "${GNOME_EXT_DIR}/${f}"
     done
+    if [[ -d "${GNOME_SRC}/schemas" ]]; then
+        mkdir -p "${GNOME_EXT_DIR}/schemas"
+        install -m 0644 "${GNOME_SRC}/schemas/org.gnome.shell.extensions.noble.gschema.xml"             "${GNOME_EXT_DIR}/schemas/org.gnome.shell.extensions.noble.gschema.xml"
+        if command -v glib-compile-schemas >/dev/null 2>&1; then
+            glib-compile-schemas "${GNOME_EXT_DIR}/schemas"
+        fi
+    fi
     echo "Installed GNOME extension: ${GNOME_EXT_DIR}"
     if [[ "${NEW_INSTALL}" -eq 1 ]]; then
         echo "Note: On Wayland, GNOME Shell discovers newly installed extensions only on a new session."

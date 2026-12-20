@@ -42,6 +42,19 @@ fi
 BIN_PATH="${BIN_DIR}/noble"
 ARGOS_PATH="${CONFIG_HOME}/argos/noble.1m.sh"
 ENV_PATH="${CONFIG_HOME}/environment.d/60-noble.conf"
+SYSTEMD_USER_DIR="${CONFIG_HOME}/systemd/user"
+EVENTS_DB_PATH="${DATA_HOME}/noble/events.json"
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now noble-reminders.timer >/dev/null 2>&1 || true
+    systemctl --user stop noble-reminders.service >/dev/null 2>&1 || true
+fi
+
+if [[ -e "${SYSTEMD_USER_DIR}/noble-reminders.timer" || -e "${SYSTEMD_USER_DIR}/noble-reminders.service" ]]; then
+    rm -f "${SYSTEMD_USER_DIR}/noble-reminders.timer" "${SYSTEMD_USER_DIR}/noble-reminders.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    echo "Removed systemd user reminder units from: ${SYSTEMD_USER_DIR}"
+fi
 
 if command -v gnome-extensions >/dev/null 2>&1; then
     gnome-extensions disable noble@iamkidus.et >/dev/null 2>&1 || true
