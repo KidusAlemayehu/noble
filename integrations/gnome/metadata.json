@@ -6,5 +6,6 @@
     "48"
   ],
   "url": "https://noble.iamkidus.et",
+  "settings-schema": "org.gnome.shell.extensions.noble",
   "version": 1
 }
