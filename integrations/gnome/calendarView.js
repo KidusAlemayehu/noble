@@ -289,7 +289,7 @@ export class CalendarPopupView {
 
         if (this._callbacks.onOpenPreferences) {
             this._prefsCardLabel = new St.Label({
-                text: "Preferences",
+                text: "Add / Manage Events & Preferences",
                 x_align: Clutter.ActorAlign.START,
                 y_align: Clutter.ActorAlign.CENTER,
             });
