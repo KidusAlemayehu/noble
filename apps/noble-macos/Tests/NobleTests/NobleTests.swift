@@ -156,4 +156,49 @@ final class NobleTests: XCTestCase {
         )
         XCTAssertEqual(compact, "\(report.monthName) \(report.dayFormatted) • \(report.gregorianShort)")
     }
+
+    func testEventCrudAndUpcomingRemindersViaFFI() async throws {
+        let client = NobleEngineClient()
+        let tempStore = FileManager.default.temporaryDirectory
+            .appendingPathComponent("noble_swift_test_\(UUID().uuidString).json")
+            .path
+        defer { try? FileManager.default.removeItem(atPath: tempStore) }
+
+        let created = try await client.createEvent(
+            title: "SwiftUI Integration Sync",
+            description: "Check recurrence",
+            startDate: "2019-04-15",
+            startTime: "10:00",
+            durationMinutes: 45,
+            recurrence: RecurrenceRulePayload(
+                frequency: "weekly",
+                interval: 1,
+                endType: "count",
+                count: 3
+            ),
+            reminders: [.minutesBefore(15)],
+            remindersEnabled: true,
+            storePath: tempStore
+        )
+        XCTAssertEqual(created.event.title, "SwiftUI Integration Sync")
+
+        let listed = try await client.listEvents(filter: .recurring, storePath: tempStore)
+        XCTAssertEqual(listed.events.count, 1)
+
+        try await client.setReminderSettings(
+            remindersEnabled: true,
+            defaultReminderMinutes: 30,
+            storePath: tempStore
+        )
+        let upcoming = try await client.fetchUpcomingReminders(
+            timezone: "Africa/Addis_Ababa",
+            horizonDays: 365,
+            limit: 10,
+            storePath: tempStore
+        )
+        XCTAssertEqual(upcoming.schemaVersion, 1)
+
+        let deleted = try await client.deleteEvent(eventId: created.event.id, storePath: tempStore)
+        XCTAssertTrue(deleted.deleted)
+    }
 }

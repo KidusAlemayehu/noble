@@ -25,6 +25,9 @@ public final class PreferencesStore: ObservableObject {
         public static let menuBarShowGregorian = "noble.menubar.showGregorian"
         public static let menuBarCompact = "noble.menubar.compact"
         public static let menuBarNumeralsOverride = "noble.menubar.numeralsOverride"
+        public static let showEvents = "noble.events.showEvents"
+        public static let remindersEnabled = "noble.reminders.enabled"
+        public static let defaultReminderMinutes = "noble.reminders.defaultMinutes"
     }
 
     private let defaults: UserDefaults
@@ -109,6 +112,22 @@ public final class PreferencesStore: ObservableObject {
     @Published public var menuBarNumeralsOverride: MenuBarNumeralsOverride {
         didSet { defaults.set(menuBarNumeralsOverride.rawValue, forKey: Keys.menuBarNumeralsOverride) }
     }
+    @Published public var showEvents: Bool {
+        didSet { defaults.set(showEvents, forKey: Keys.showEvents) }
+    }
+    @Published public var remindersEnabled: Bool {
+        didSet { defaults.set(remindersEnabled, forKey: Keys.remindersEnabled) }
+    }
+    @Published public var defaultReminderMinutes: Int {
+        didSet {
+            let clamped = min(max(defaultReminderMinutes, 0), 43_200)
+            if clamped != defaultReminderMinutes {
+                defaultReminderMinutes = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.defaultReminderMinutes)
+        }
+    }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -144,6 +163,10 @@ public final class PreferencesStore: ObservableObject {
         self.menuBarCompact = defaults.object(forKey: Keys.menuBarCompact) as? Bool ?? false
         self.menuBarNumeralsOverride = defaults.string(forKey: Keys.menuBarNumeralsOverride)
             .flatMap(MenuBarNumeralsOverride.init(rawValue:)) ?? .followCalendar
+        self.showEvents = defaults.object(forKey: Keys.showEvents) as? Bool ?? true
+        self.remindersEnabled = defaults.object(forKey: Keys.remindersEnabled) as? Bool ?? true
+        let storedDefaultRem = defaults.object(forKey: Keys.defaultReminderMinutes) as? Int ?? 15
+        self.defaultReminderMinutes = min(max(storedDefaultRem, 0), 43_200)
     }
 
     public var effectiveTimezone: String {
@@ -196,5 +219,8 @@ public final class PreferencesStore: ObservableObject {
         menuBarShowGregorian = false
         menuBarCompact = false
         menuBarNumeralsOverride = .followCalendar
+        showEvents = true
+        remindersEnabled = true
+        defaultReminderMinutes = 15
     }
 }

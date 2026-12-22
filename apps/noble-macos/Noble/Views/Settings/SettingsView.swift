@@ -3,16 +3,22 @@ import SwiftUI
 public struct SettingsView: View {
     @ObservedObject public var preferences: PreferencesStore
     @ObservedObject public var launchService: LaunchAtLoginService
+    @ObservedObject public var notificationScheduler: ReminderNotificationScheduler
     public let onAppearanceChange: (AppAppearance) -> Void
+    public let onSyncNotifications: () -> Void
 
     public init(
         preferences: PreferencesStore,
         launchService: LaunchAtLoginService,
-        onAppearanceChange: @escaping (AppAppearance) -> Void
+        notificationScheduler: ReminderNotificationScheduler,
+        onAppearanceChange: @escaping (AppAppearance) -> Void,
+        onSyncNotifications: @escaping () -> Void
     ) {
         self.preferences = preferences
         self.launchService = launchService
+        self.notificationScheduler = notificationScheduler
         self.onAppearanceChange = onAppearanceChange
+        self.onSyncNotifications = onSyncNotifications
     }
 
     public var body: some View {
@@ -140,6 +146,30 @@ public struct SettingsView: View {
                     Text("Default is `system`, or enter e.g. `Africa/Addis_Ababa`.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Events & Reminders") {
+                Toggle("Show personal events in calendar", isOn: $preferences.showEvents)
+                Toggle("Enable reminder notifications", isOn: $preferences.remindersEnabled)
+                Stepper(
+                    "Default reminder: \(preferences.defaultReminderMinutes) min",
+                    value: $preferences.defaultReminderMinutes,
+                    in: 0...43_200,
+                    step: 5
+                )
+                HStack {
+                    Text("Notification permission: \(notificationScheduler.authorizationSummary)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Allow Notifications") {
+                        Task {
+                            _ = await notificationScheduler.requestAuthorization()
+                            onSyncNotifications()
+                        }
+                    }
+                    .font(.caption)
                 }
             }
 

@@ -10,6 +10,11 @@ public final class NobleStateController: ObservableObject {
     @Published public var selectedDay: MonthDay?
     @Published public private(set) var isLoading: Bool = false
     @Published public private(set) var errorMessage: String?
+    @Published public private(set) var eventsList: [StoredEventItem] = []
+    @Published public var eventFilter: EventFilterOption = .upcoming
+    @Published public var eventSearch: String = ""
+
+    public let notificationScheduler = ReminderNotificationScheduler()
 
     public let preferences: PreferencesStore
     private let client: NobleEngineClient
@@ -127,15 +132,121 @@ public final class NobleStateController: ObservableObject {
                 publicOnly: preferences.publicOnly
             )
 
+            let eventsRes = try await client.listEvents(
+                filter: eventFilter,
+                search: eventSearch.isEmpty ? nil : eventSearch,
+                timezone: preferences.effectiveTimezone
+            )
+
             todayReport = fetchedToday
             menuBarReport = fetchedMenu
             currentMonth = fetchedMonth
+            eventsList = eventsRes.events
             syncSelectedDay(with: fetchedMonth)
             errorMessage = nil
             scheduleNextRefreshTimer()
+            await syncNotifications()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+
+    public func refreshEventsOnly() async {
+        do {
+            let res = try await client.listEvents(
+                filter: eventFilter,
+                search: eventSearch.isEmpty ? nil : eventSearch,
+                timezone: preferences.effectiveTimezone
+            )
+            eventsList = res.events
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func createEvent(
+        title: String,
+        description: String,
+        startDate: String,
+        startTime: String?,
+        durationMinutes: Int?,
+        recurrence: RecurrenceRulePayload?,
+        reminders: [ReminderOffsetPayload],
+        remindersEnabled: Bool
+    ) async -> String? {
+        do {
+            _ = try await client.createEvent(
+                title: title,
+                description: description,
+                startDate: startDate,
+                startTime: startTime,
+                durationMinutes: durationMinutes,
+                recurrence: recurrence,
+                reminders: reminders,
+                remindersEnabled: remindersEnabled
+            )
+            await refreshAll()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    public func updateEvent(
+        eventId: String,
+        title: String,
+        description: String,
+        startDate: String,
+        startTime: String?,
+        durationMinutes: Int?,
+        recurrence: RecurrenceRulePayload?,
+        reminders: [ReminderOffsetPayload],
+        remindersEnabled: Bool
+    ) async -> String? {
+        do {
+            _ = try await client.updateEvent(
+                eventId: eventId,
+                title: title,
+                description: description,
+                startDate: startDate,
+                startTime: startTime,
+                durationMinutes: durationMinutes,
+                recurrence: recurrence,
+                reminders: reminders,
+                remindersEnabled: remindersEnabled
+            )
+            await refreshAll()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    public func deleteEvent(id: String) async {
+        do {
+            _ = try await client.deleteEvent(eventId: id)
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func syncNotifications() async {
+        do {
+            try await client.setReminderSettings(
+                remindersEnabled: preferences.remindersEnabled,
+                defaultReminderMinutes: preferences.defaultReminderMinutes
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await notificationScheduler.syncScheduledNotifications(
+            using: client,
+            timezone: preferences.effectiveTimezone,
+            enabled: preferences.remindersEnabled
+        )
     }
 
     public func loadMonth(year: Int, month: Int) async {

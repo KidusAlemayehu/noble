@@ -54,17 +54,28 @@ struct NobleApp: App {
                 appCoordinator.registerWindowClosed()
             }
         }
-        .defaultSize(width: 820, height: 560)
+        .defaultSize(width: 860, height: 580)
 
-        Settings {
+        Window("Noble Settings", id: "settings-window") {
             SettingsView(
                 preferences: preferences,
                 launchService: launchService,
+                notificationScheduler: controller.notificationScheduler,
                 onAppearanceChange: { mode in
                     appCoordinator.applyAppearance(mode)
+                },
+                onSyncNotifications: {
+                    Task { await controller.syncNotifications() }
                 }
             )
+            .onAppear {
+                appCoordinator.registerWindowOpened()
+            }
+            .onDisappear {
+                appCoordinator.registerWindowClosed()
+            }
         }
+        .defaultSize(width: 500, height: 430)
     }
 
     private func openCalendarWindow() {
@@ -73,6 +84,7 @@ struct NobleApp: App {
     }
 
     private func openSettingsWindow() {
-        appCoordinator.openSettingsWindow()
+        appCoordinator.activateForWindow()
+        openWindow(id: "settings-window")
     }
 }

@@ -5,6 +5,7 @@ public struct CalendarGridView: View {
     @Binding public var selectedDay: MonthDay?
     public let showGregorianSubLabel: Bool
     public let showHolidayIndicators: Bool
+    public let showEventIndicators: Bool
     public let isCompact: Bool
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
@@ -14,12 +15,14 @@ public struct CalendarGridView: View {
         selectedDay: Binding<MonthDay?>,
         showGregorianSubLabel: Bool,
         showHolidayIndicators: Bool,
+        showEventIndicators: Bool = true,
         isCompact: Bool
     ) {
         self.month = month
         self._selectedDay = selectedDay
         self.showGregorianSubLabel = showGregorianSubLabel
         self.showHolidayIndicators = showHolidayIndicators
+        self.showEventIndicators = showEventIndicators
         self.isCompact = isCompact
     }
 
@@ -50,6 +53,7 @@ public struct CalendarGridView: View {
     private func dayCell(for day: MonthDay) -> some View {
         let isSelected = selectedDay?.ethiopian == day.ethiopian
         let hasHolidays = showHolidayIndicators && !day.holidays.isEmpty
+        let hasEvents = showEventIndicators && !(day.events?.isEmpty ?? true)
 
         Button {
             selectedDay = day
@@ -66,9 +70,23 @@ public struct CalendarGridView: View {
                         .lineLimit(1)
                 }
 
-                Circle()
-                    .fill(holidayDotColor(isToday: day.isToday, hasHolidays: hasHolidays))
-                    .frame(width: 4, height: 4)
+                HStack(spacing: 3) {
+                    if hasHolidays {
+                        Circle()
+                            .fill(day.isToday ? Color.white : Color.accentColor)
+                            .frame(width: 4, height: 4)
+                    }
+                    if hasEvents {
+                        Circle()
+                            .fill(day.isToday ? Color.white.opacity(0.9) : Color.secondary)
+                            .frame(width: 4, height: 4)
+                    }
+                    if !hasHolidays && !hasEvents {
+                        Circle()
+                            .fill(Color.clear)
+                            .frame(width: 4, height: 4)
+                    }
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: cellHeight)
@@ -112,10 +130,7 @@ public struct CalendarGridView: View {
         return .clear
     }
 
-    private func holidayDotColor(isToday: Bool, hasHolidays: Bool) -> Color {
-        guard hasHolidays else { return .clear }
-        return isToday ? .white : .accentColor
-    }
+
 
     private func accessibilityText(for day: MonthDay) -> String {
         var parts = [day.ethiopianFormatted, day.gregorianFormatted]

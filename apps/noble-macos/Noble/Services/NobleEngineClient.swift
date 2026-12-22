@@ -171,4 +171,106 @@ public struct NobleEngineClient: Sendable {
 
         return segments.joined(separator: " • ")
     }
+
+    public func listEvents(
+        filter: EventFilterOption = .all,
+        search: String? = nil,
+        timezone: String = "system",
+        storePath: String? = nil
+    ) async throws -> EventListResult {
+        var req = FfiRequestPayload(operation: "list_events")
+        req.filter = filter.rawValue
+        req.search = search
+        req.timezone = timezone
+        req.storePath = storePath
+        return try await execute(req, as: EventListResult.self)
+    }
+
+    public func createEvent(
+        title: String,
+        description: String,
+        startDate: String,
+        startTime: String?,
+        durationMinutes: Int?,
+        recurrence: RecurrenceRulePayload?,
+        reminders: [ReminderOffsetPayload],
+        remindersEnabled: Bool,
+        storePath: String? = nil
+    ) async throws -> EventMutationResult {
+        var req = FfiRequestPayload(operation: "create_event")
+        req.title = title
+        req.description = description
+        req.startDate = startDate
+        req.startTime = startTime
+        req.durationMinutes = durationMinutes
+        req.recurrence = recurrence
+        req.reminders = reminders
+        req.remindersEnabled = remindersEnabled
+        req.storePath = storePath
+        return try await execute(req, as: EventMutationResult.self)
+    }
+
+    public func updateEvent(
+        eventId: String,
+        title: String?,
+        description: String?,
+        startDate: String?,
+        startTime: String?,
+        durationMinutes: Int?,
+        recurrence: RecurrenceRulePayload?,
+        reminders: [ReminderOffsetPayload]?,
+        remindersEnabled: Bool?,
+        storePath: String? = nil
+    ) async throws -> EventMutationResult {
+        var req = FfiRequestPayload(operation: "update_event")
+        req.eventId = eventId
+        req.title = title
+        req.description = description
+        req.startDate = startDate
+        req.startTime = startTime
+        req.durationMinutes = durationMinutes
+        req.recurrence = recurrence
+        req.reminders = reminders
+        req.remindersEnabled = remindersEnabled
+        req.storePath = storePath
+        return try await execute(req, as: EventMutationResult.self)
+    }
+
+    public func deleteEvent(
+        eventId: String,
+        storePath: String? = nil
+    ) async throws -> DeleteEventResult {
+        var req = FfiRequestPayload(operation: "delete_event")
+        req.eventId = eventId
+        req.storePath = storePath
+        return try await execute(req, as: DeleteEventResult.self)
+    }
+
+    public func setReminderSettings(
+        remindersEnabled: Bool,
+        defaultReminderMinutes: Int,
+        storePath: String? = nil
+    ) async throws {
+        var req = FfiRequestPayload(operation: "set_reminder_settings")
+        req.remindersEnabled = remindersEnabled
+        req.defaultReminderMinutes = defaultReminderMinutes
+        req.storePath = storePath
+        let _: EmptyAck = try await execute(req, as: EmptyAck.self)
+    }
+
+    public func fetchUpcomingReminders(
+        timezone: String = "system",
+        horizonDays: Int = 30,
+        limit: Int = 60,
+        storePath: String? = nil
+    ) async throws -> UpcomingRemindersResult {
+        var req = FfiRequestPayload(operation: "get_upcoming_reminders")
+        req.timezone = timezone
+        req.horizonDays = horizonDays
+        req.limit = limit
+        req.storePath = storePath
+        return try await execute(req, as: UpcomingRemindersResult.self)
+    }
 }
+
+private struct EmptyAck: Decodable {}

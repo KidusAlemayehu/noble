@@ -5,6 +5,9 @@ public struct CalendarWindowView: View {
     @ObservedObject public var preferences: PreferencesStore
     public let onOpenSettings: () -> Void
 
+    @State private var isCreatingEvent: Bool = false
+    @State private var editingEvent: StoredEventItem?
+
     public init(
         controller: NobleStateController,
         preferences: PreferencesStore,
@@ -23,10 +26,10 @@ public struct CalendarWindowView: View {
             Divider()
 
             inspectorPane
-                .frame(width: 270)
+                .frame(width: 290)
                 .frame(maxHeight: .infinity)
         }
-        .frame(minWidth: 720, minHeight: 500)
+        .frame(minWidth: 760, minHeight: 540)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
@@ -53,6 +56,14 @@ public struct CalendarWindowView: View {
             }
 
             ToolbarItemGroup(placement: .automatic) {
+                Button {
+                    isCreatingEvent = true
+                } label: {
+                    Label("New Event", systemImage: "plus")
+                }
+                .help("Create Event")
+                .keyboardShortcut("n", modifiers: .command)
+
                 Picker("Language", selection: $preferences.locale) {
                     ForEach(AppLocale.allCases) { loc in
                         Text(loc.shortBadge).tag(loc)
@@ -74,6 +85,43 @@ public struct CalendarWindowView: View {
                 }
                 .help("Settings")
                 .keyboardShortcut(",", modifiers: .command)
+            }
+        }
+        .sheet(isPresented: $isCreatingEvent) {
+            EventEditorSheet(
+                existing: nil,
+                defaultEthiopianDate: controller.selectedDay?.ethiopian ?? controller.todayReport?.ethiopian ?? "2019-01-01",
+                defaultReminderMinutes: preferences.defaultReminderMinutes
+            ) { title, desc, startDate, startTime, dur, rec, rems, remEnabled in
+                await controller.createEvent(
+                    title: title,
+                    description: desc,
+                    startDate: startDate,
+                    startTime: startTime,
+                    durationMinutes: dur,
+                    recurrence: rec,
+                    reminders: rems,
+                    remindersEnabled: remEnabled
+                )
+            }
+        }
+        .sheet(item: $editingEvent) { item in
+            EventEditorSheet(
+                existing: item,
+                defaultEthiopianDate: item.startDate,
+                defaultReminderMinutes: preferences.defaultReminderMinutes
+            ) { title, desc, startDate, startTime, dur, rec, rems, remEnabled in
+                await controller.updateEvent(
+                    eventId: item.id,
+                    title: title,
+                    description: desc,
+                    startDate: startDate,
+                    startTime: startTime,
+                    durationMinutes: dur,
+                    recurrence: rec,
+                    reminders: rems,
+                    remindersEnabled: remEnabled
+                )
             }
         }
         .onMoveCommand { direction in
@@ -126,6 +174,7 @@ public struct CalendarWindowView: View {
                     selectedDay: $controller.selectedDay,
                     showGregorianSubLabel: preferences.showGregorianEquivalent,
                     showHolidayIndicators: preferences.showHolidays,
+                    showEventIndicators: preferences.showEvents,
                     isCompact: false
                 )
             } else if controller.isLoading {
@@ -141,7 +190,7 @@ public struct CalendarWindowView: View {
     @ViewBuilder
     private var inspectorPane: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 if let selected = controller.selectedDay {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(selected.isToday ? "Today" : "Selected Date")
@@ -152,6 +201,47 @@ public struct CalendarWindowView: View {
                         Text(selected.gregorianFormatted)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                    }
+
+                    if preferences.showEvents {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Events on Day")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button {
+                                    isCreatingEvent = true
+                                } label: {
+                                    Image(systemName: "plus")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+
+                            let dayEvents = selected.events ?? []
+                            if dayEvents.isEmpty {
+                                Text("No personal events on this date.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ForEach(dayEvents) { ev in
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(ev.title)
+                                            .font(.subheadline.weight(.medium))
+                                        if let t = ev.startTime {
+                                            Text(ev.recurring ? "\(t) · Recurring" : t)
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        } else if ev.recurring {
+                                            Text("All-day · Recurring")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if preferences.showTime, let time = controller.todayReport?.time, selected.isToday {
@@ -219,6 +309,9 @@ public struct CalendarWindowView: View {
                     }
                 }
 
+                Divider()
+                eventsManagerSection
+
                 if preferences.showHolidays,
                    let upcoming = controller.todayReport?.upcomingHolidays,
                    !upcoming.isEmpty
@@ -245,6 +338,66 @@ public struct CalendarWindowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+    }
+
+    @ViewBuilder
+    private var eventsManagerSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Personal Events")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            Picker("Filter", selection: $controller.eventFilter) {
+                ForEach(EventFilterOption.allCases) { opt in
+                    Text(opt.displayName).tag(opt)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .onChange(of: controller.eventFilter) { _ in
+                Task { await controller.refreshEventsOnly() }
+            }
+
+            TextField("Search events", text: $controller.eventSearch)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit {
+                    Task { await controller.refreshEventsOnly() }
+                }
+
+            if controller.eventsList.isEmpty {
+                Text("No events match this filter.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(controller.eventsList) { ev in
+                    HStack(alignment: .top, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(ev.title)
+                                .font(.caption.weight(.medium))
+                            Text("\(ev.startDate) \(ev.startTime ?? "")")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            editingEvent = ev
+                        } label: {
+                            Image(systemName: "pencil")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Edit Event")
+
+                        Button {
+                            Task { await controller.deleteEvent(id: ev.id) }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Delete Event")
+                    }
+                }
+            }
+        }
     }
 
     private func holidayDetailLabel(_ holiday: HolidayItem) -> String {

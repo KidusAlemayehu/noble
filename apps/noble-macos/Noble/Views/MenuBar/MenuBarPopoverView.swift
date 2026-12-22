@@ -35,6 +35,7 @@ public struct MenuBarPopoverView: View {
                     selectedDay: $controller.selectedDay,
                     showGregorianSubLabel: preferences.showGregorianEquivalent,
                     showHolidayIndicators: preferences.showHolidays,
+                    showEventIndicators: preferences.showEvents,
                     isCompact: true
                 )
 
@@ -182,6 +183,13 @@ public struct MenuBarPopoverView: View {
                         Text(fasting.name)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                    }
+                }
+                if preferences.showEvents, let events = selected.events, !events.isEmpty {
+                    ForEach(events) { ev in
+                        Text("• \(ev.startTime.map { $0 + " " } ?? "")\(ev.title)")
+                            .font(.caption2)
+                            .foregroundStyle(.primary)
                     }
                 }
             }
