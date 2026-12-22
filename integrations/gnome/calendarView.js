@@ -230,10 +230,32 @@ export class CalendarPopupView {
             style_class: 'noble-card',
             x_expand: true,
         });
+        this._dayCardHeader = makeBoxLayout(false, {
+            x_expand: true,
+        });
         this._dayCardTitle = new St.Label({
             text: 'Today',
             style_class: 'noble-card-title',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
         });
+        this._dayCardHeader.add_child(this._dayCardTitle);
+        if (this._callbacks.onOpenPreferences) {
+            this._addEventBtn = new St.Button({
+                style_class: 'noble-pager-btn',
+                can_focus: true,
+                accessible_name: 'Add event',
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({
+                    icon_name: 'list-add-symbolic',
+                    icon_size: 14,
+                }),
+            });
+            this._connect(this._addEventBtn, 'clicked', () => {
+                this._callbacks.onOpenPreferences?.();
+            });
+            this._dayCardHeader.add_child(this._addEventBtn);
+        }
         this._dayCardDate = new St.Label({
             text: '',
             style_class: 'noble-card-value',
@@ -248,7 +270,7 @@ export class CalendarPopupView {
         });
         this._dayCardNotes.clutter_text.line_wrap = true;
 
-        this._dayCard.add_child(this._dayCardTitle);
+        this._dayCard.add_child(this._dayCardHeader);
         this._dayCard.add_child(this._dayCardDate);
         this._dayCard.add_child(this._dayCardGreg);
         this._dayCard.add_child(this._dayCardNotes);
@@ -289,7 +311,7 @@ export class CalendarPopupView {
 
         if (this._callbacks.onOpenPreferences) {
             this._prefsCardLabel = new St.Label({
-                text: "Add / Manage Events & Preferences",
+                text: "Preferences",
                 x_align: Clutter.ActorAlign.START,
                 y_align: Clutter.ActorAlign.CENTER,
             });
