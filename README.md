@@ -97,6 +97,10 @@ noble convert 2026-12-08 --to eth
 noble convert --from eth 2019-13-06
 noble --json today
 noble --json month
+noble events list
+noble events add --title "Team Sync" --date 2019-04-14 --time 09:30 --repeat weekly --remind 15
+noble reminders upcoming 168
+noble reminders dispatch --dry-run
 noble --locale am --numerals arabic today   # Amharic month names with Arabic digits
 noble --version
 ```

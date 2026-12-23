@@ -9,11 +9,11 @@ Native macOS menu-bar utility and calendar application written in SwiftUI and Ap
 - **`apps/noble-macos`**:
   - `Native/include/`: `noble_ffi.h` and `module.modulemap` (`CNobleFFI`).
   - `Noble/Models/`: `Codable` domain DTOs (`NobleModels.swift`) and `UserDefaults`-backed configuration (`PreferencesStore.swift`).
-  - `Noble/Services/`: `NobleEngineClient` (async FFI bridge), `NobleStateController` (clock/midnight scheduler and state synchronization), and `LaunchAtLoginService` (`SMAppService.mainApp`).
+  - `Noble/Services/`: `NobleEngineClient` (async FFI bridge), `NobleStateController` (clock/midnight/event/reminder synchronization), `ReminderNotificationScheduler` (`UNUserNotificationCenter`), and `LaunchAtLoginService` (`SMAppService.mainApp`).
   - `Noble/Views/`:
     - `MenuBar/MenuBarPopoverView.swift`: Primary menu-bar experience (`MenuBarExtra` `.window` style).
-    - `Calendar/CalendarWindowView.swift` & `CalendarGridView.swift`: Native full calendar window with toolbar controls, date selection inspector, and Pagume support.
-    - `Settings/SettingsView.swift`: Tabbed native macOS Settings (`General`, `Calendar`, `Clock & Holidays`, `Menu Bar`).
+    - `Calendar/CalendarWindowView.swift`, `CalendarGridView.swift`, & `EventEditorSheet.swift`: Native full calendar window with toolbar controls, personal event creation/editing, date selection inspector, and Pagume support.
+    - `Settings/SettingsView.swift`: Tabbed native macOS Settings (`General`, `Calendar`, `Clock & Holidays`, `Menu Bar`, `Reminders`), opened via a dedicated `Settings` window.
   - `Noble/Support/WindowActivationCoordinator.swift`: Selective AppKit coordinator managing `.accessory` vs `.regular` activation policy and appearance overrides.
 
 ## Requirements
