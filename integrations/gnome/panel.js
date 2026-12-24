@@ -11,11 +11,19 @@ import {CalendarPopupView} from './calendarView.js';
 import {
     fetchMonthCalendar,
     fetchTodayReport,
+    getNobleBinaryPath,
     getNobleUiBinaryPath,
     isCancelledError,
     isExecutableFile,
     launchNobleUi,
 } from './runner.js';
+import {
+    RELEASES_LATEST_URL,
+    UPDATE_CHECK_INTERVAL_SEC,
+    fetchInstalledCliVersion,
+    fetchLatestReleaseVersion,
+    isUpdateAvailable,
+} from './updateChecker.js';
 
 export const NoblePanelIndicator = GObject.registerClass(
     {
@@ -34,6 +42,7 @@ export const NoblePanelIndicator = GObject.registerClass(
             this._signals = [];
             this._todayCancellable = null;
             this._monthCancellable = null;
+            this._updateCancellable = null;
             this._todayRequestId = 0;
             this._monthRequestId = 0;
             this._viewYear = null;
@@ -58,12 +67,23 @@ export const NoblePanelIndicator = GObject.registerClass(
 
             this._buildPopup();
             if (this._settings) {
-                this._settingsSignalId = this._settings.connect("changed", () => {
+                this._settingsSignalId = this._settings.connect("changed", (_s, key) => {
+                    if (
+                        key === "last-update-check" ||
+                        key === "latest-known-version" ||
+                        key === "dismissed-update-version"
+                    ) {
+                        return;
+                    }
                     const loc = this._settings.get_string("locale");
                     const num = this._settings.get_string("numerals");
                     this._showEvents = this._settings.get_boolean("show-events");
                     this._overrides.locale = loc && loc !== "system" ? loc : null;
                     this._overrides.numerals = num && num !== "system" ? num : null;
+                    if (key === "check-for-updates") {
+                        this._syncUpdateBanner();
+                        return;
+                    }
                     this.refreshToday(true);
                     this.refreshMonth(this._viewYear, this._viewMonth);
                 });
@@ -71,6 +91,7 @@ export const NoblePanelIndicator = GObject.registerClass(
             this._connectSignals();
             this.refreshToday();
             this._scheduleRefresh(this._dateIntervalSec);
+            this._syncUpdateBanner();
         }
 
         _buildPopup() {
@@ -107,6 +128,11 @@ export const NoblePanelIndicator = GObject.registerClass(
                 onOpenPreferences: () => {
                     this.menu.close();
                     this._onOpenPreferences?.();
+                },
+                onDismissUpdate: version => {
+                    if (this._settings && version) {
+                        this._settings.set_string('dismissed-update-version', version);
+                    }
                 },
                 onRefresh: () => {
                     this.refreshToday(true);
@@ -214,6 +240,14 @@ export const NoblePanelIndicator = GObject.registerClass(
                 this._monthCancellable.cancel();
                 this._monthCancellable = null;
             }
+            if (this._updateCancellable) {
+                this._updateCancellable.cancel();
+                this._updateCancellable = null;
+            }
+            if (this._settings && this._settingsSignalId !== 0) {
+                this._settings.disconnect(this._settingsSignalId);
+                this._settingsSignalId = 0;
+            }
 
             const requestId = ++this._monthRequestId;
             const cancellable = new Gio.Cancellable();
@@ -243,6 +277,67 @@ export const NoblePanelIndicator = GObject.registerClass(
             }
         }
 
+        async _syncUpdateBanner() {
+            if (this._destroyed || !this._settings) {
+                return;
+            }
+            if (!this._settings.get_boolean('check-for-updates')) {
+                this._calendarView?.setAvailableUpdate(null);
+                return;
+            }
+
+            if (this._updateCancellable) {
+                this._updateCancellable.cancel();
+            }
+            const cancellable = new Gio.Cancellable();
+            this._updateCancellable = cancellable;
+
+            try {
+                const current = await fetchInstalledCliVersion(getNobleBinaryPath(), cancellable);
+                if (this._destroyed || !current) {
+                    return;
+                }
+
+                let latest = this._settings.get_string('latest-known-version');
+                const lastCheck = this._settings.get_int64('last-update-check');
+                const nowSec = Math.floor(Date.now() / 1000);
+
+                if (nowSec - lastCheck >= UPDATE_CHECK_INTERVAL_SEC) {
+                    try {
+                        const remote = await fetchLatestReleaseVersion(cancellable);
+                        if (this._destroyed) {
+                            return;
+                        }
+                        this._settings.set_int64('last-update-check', nowSec);
+                        if (remote?.version) {
+                            latest = remote.version;
+                            this._settings.set_string('latest-known-version', latest);
+                        }
+                    } catch {
+                        // Offline or rate-limited: ignore silently.
+                    }
+                }
+
+                const dismissed = this._settings.get_string('dismissed-update-version');
+                if (isUpdateAvailable(current, latest, dismissed)) {
+                    this._calendarView?.setAvailableUpdate({
+                        version: latest,
+                        url: RELEASES_LATEST_URL,
+                    });
+                } else {
+                    this._calendarView?.setAvailableUpdate(null);
+                }
+            } catch (err) {
+                if (!isCancelledError(err)) {
+                    this._calendarView?.setAvailableUpdate(null);
+                }
+            } finally {
+                if (this._updateCancellable === cancellable) {
+                    this._updateCancellable = null;
+                }
+            }
+        }
+
         destroy() {
             this._destroyed = true;
 
@@ -257,6 +352,14 @@ export const NoblePanelIndicator = GObject.registerClass(
             if (this._monthCancellable) {
                 this._monthCancellable.cancel();
                 this._monthCancellable = null;
+            }
+            if (this._updateCancellable) {
+                this._updateCancellable.cancel();
+                this._updateCancellable = null;
+            }
+            if (this._settings && this._settingsSignalId !== 0) {
+                this._settings.disconnect(this._settingsSignalId);
+                this._settingsSignalId = 0;
             }
             for (const [obj, id] of this._signals) {
                 obj.disconnect(id);

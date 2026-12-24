@@ -118,8 +118,20 @@ export default class NoblePreferences extends ExtensionPreferences {
         );
         reminderGroup.add(defaultMinutesRow);
 
+        const updateGroup = new Adw.PreferencesGroup({
+            title: 'Updates',
+            description: 'Checks GitHub Releases at most once every 24 hours without running a background daemon.',
+        });
+        const checkUpdatesRow = new Adw.SwitchRow({
+            title: 'Check for updates automatically',
+            subtitle: 'Show a subtle update notice in the panel popup when a new release is available',
+        });
+        settings.bind('check-for-updates', checkUpdatesRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        updateGroup.add(checkUpdatesRow);
+
         generalPage.add(displayGroup);
         generalPage.add(reminderGroup);
+        generalPage.add(updateGroup);
 
         const eventsPage = this._buildEventsPage(settings);
         window.add(eventsPage);

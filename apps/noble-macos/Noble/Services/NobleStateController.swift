@@ -13,6 +13,8 @@ public final class NobleStateController: ObservableObject {
     @Published public private(set) var eventsList: [StoredEventItem] = []
     @Published public var eventFilter: EventFilterOption = .upcoming
     @Published public var eventSearch: String = ""
+    @Published public private(set) var availableUpdate: UpdateInfo?
+    @Published public private(set) var updateStatusMessage: String = ""
 
     public let notificationScheduler = ReminderNotificationScheduler()
 
@@ -58,6 +60,54 @@ public final class NobleStateController: ObservableObject {
 
     public func start() async {
         await refreshAll()
+        await checkForUpdates(force: false)
+    }
+
+    public func checkForUpdates(force: Bool = true) async {
+        guard force || preferences.checkForUpdates else {
+            availableUpdate = nil
+            return
+        }
+        let current = UpdateCheckerService.installedAppVersion()
+        let now = Date().timeIntervalSince1970
+        var latest = preferences.latestKnownVersion
+        var releaseURL = UpdateCheckerService.defaultReleasesURL
+
+        if force || (now - preferences.lastUpdateCheckUnix >= UpdateCheckerService.checkIntervalSeconds) {
+            if let remote = await UpdateCheckerService.fetchLatestRelease() {
+                preferences.lastUpdateCheckUnix = now
+                preferences.latestKnownVersion = remote.version
+                latest = remote.version
+                releaseURL = remote.url
+                if force {
+                    updateStatusMessage = UpdateCheckerService.isUpdateAvailable(
+                        current: current,
+                        latest: latest
+                    ) ? "Update available: v\(latest)" : "You're up to date (v\(current))."
+                }
+            } else if force {
+                updateStatusMessage = "Could not reach GitHub Releases."
+            }
+        }
+
+        let dismissed = force ? "" : preferences.dismissedUpdateVersion
+        if UpdateCheckerService.isUpdateAvailable(current: current, latest: latest, dismissed: dismissed) {
+            availableUpdate = UpdateInfo(
+                currentVersion: current,
+                latestVersion: latest,
+                releaseURL: releaseURL
+            )
+        } else {
+            availableUpdate = nil
+        }
+    }
+
+    public func dismissAvailableUpdate() {
+        if let version = availableUpdate?.latestVersion {
+            preferences.dismissedUpdateVersion = version
+        }
+        availableUpdate = nil
+    }
         scheduleNextRefreshTimer()
     }
 

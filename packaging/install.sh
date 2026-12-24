@@ -293,7 +293,7 @@ if [[ "${INSTALL_GNOME}" -eq 1 ]]; then
         NEW_INSTALL=1
     fi
     mkdir -p "${GNOME_EXT_DIR}"
-    for f in metadata.json extension.js prefs.js panel.js calendarView.js runner.js env.js schema.js stylesheet.css; do
+    for f in metadata.json extension.js prefs.js panel.js calendarView.js runner.js env.js schema.js updateChecker.js stylesheet.css; do
         install -m 0644 "${GNOME_SRC}/${f}" "${GNOME_EXT_DIR}/${f}"
     done
     if [[ -d "${GNOME_SRC}/schemas" ]]; then

@@ -6,19 +6,25 @@ public struct SettingsView: View {
     @ObservedObject public var notificationScheduler: ReminderNotificationScheduler
     public let onAppearanceChange: (AppAppearance) -> Void
     public let onSyncNotifications: () -> Void
+    public let onCheckUpdates: () -> Void
+    public let updateStatusMessage: String
 
     public init(
         preferences: PreferencesStore,
         launchService: LaunchAtLoginService,
         notificationScheduler: ReminderNotificationScheduler,
         onAppearanceChange: @escaping (AppAppearance) -> Void,
-        onSyncNotifications: @escaping () -> Void
+        onSyncNotifications: @escaping () -> Void,
+        onCheckUpdates: @escaping () -> Void = {},
+        updateStatusMessage: String = ""
     ) {
         self.preferences = preferences
         self.launchService = launchService
         self.notificationScheduler = notificationScheduler
         self.onAppearanceChange = onAppearanceChange
         self.onSyncNotifications = onSyncNotifications
+        self.onCheckUpdates = onCheckUpdates
+        self.updateStatusMessage = updateStatusMessage
     }
 
     public var body: some View {
@@ -78,6 +84,20 @@ public struct SettingsView: View {
                 Picker("Theme", selection: $preferences.appearance) {
                     ForEach(AppAppearance.allCases) { mode in
                         Text(mode.displayName).tag(mode)
+                    }
+                }
+            }
+
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: $preferences.checkForUpdates)
+                HStack {
+                    Button("Check for Updates") {
+                        onCheckUpdates()
+                    }
+                    if !updateStatusMessage.isEmpty {
+                        Text(updateStatusMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

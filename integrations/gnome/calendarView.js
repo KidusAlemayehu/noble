@@ -1,5 +1,8 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import St from 'gi://St';
+
+import {INSTALL_UPDATE_COMMAND, RELEASES_LATEST_URL} from './updateChecker.js';
 
 /**
  * Creates a `St.BoxLayout` compatible across GNOME 45-49 without deprecated `vertical` warnings.
@@ -291,6 +294,72 @@ export class CalendarPopupView {
         this._upcomingCard.add_child(this._upcomingList);
         this.actor.add_child(this._upcomingCard);
 
+        // Optional update banner (hidden unless a newer release is available)
+        this._updateInfo = null;
+        this._updateCard = makeBoxLayout(true, {
+            style_class: 'noble-card',
+            x_expand: true,
+            visible: false,
+        });
+        const updateHeader = makeBoxLayout(false, {x_expand: true});
+        this._updateTitleLabel = new St.Label({
+            text: '',
+            style_class: 'noble-card-title',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._updateDismissBtn = new St.Button({
+            style_class: 'noble-pager-btn',
+            can_focus: true,
+            accessible_name: 'Dismiss update notice',
+            child: new St.Icon({
+                icon_name: 'window-close-symbolic',
+                icon_size: 13,
+            }),
+        });
+        this._connect(this._updateDismissBtn, 'clicked', () => {
+            const ver = this._updateInfo?.version;
+            this._updateCard.visible = false;
+            if (ver) {
+                this._callbacks.onDismissUpdate?.(ver);
+            }
+        });
+        updateHeader.add_child(this._updateTitleLabel);
+        updateHeader.add_child(this._updateDismissBtn);
+
+        const updateActions = makeBoxLayout(false, {
+            style_class: 'noble-nav-bar',
+            x_expand: true,
+        });
+        this._updateCopyLabel = new St.Label({text: 'Copy Update Command'});
+        this._updateCopyBtn = new St.Button({
+            style_class: 'noble-toggle-btn',
+            can_focus: true,
+            child: this._updateCopyLabel,
+        });
+        this._connect(this._updateCopyBtn, 'clicked', () => {
+            St.Clipboard.get_default().set_text(
+                St.ClipboardType.CLIPBOARD,
+                INSTALL_UPDATE_COMMAND
+            );
+            this._updateCopyLabel.text = 'Copied!';
+        });
+        this._updateReleaseBtn = new St.Button({
+            label: 'Release Notes',
+            style_class: 'noble-toggle-btn',
+            can_focus: true,
+        });
+        this._connect(this._updateReleaseBtn, 'clicked', () => {
+            const url = this._updateInfo?.url ?? RELEASES_LATEST_URL;
+            Gio.AppInfo.launch_default_for_uri(url, null);
+        });
+        updateActions.add_child(this._updateCopyBtn);
+        updateActions.add_child(this._updateReleaseBtn);
+
+        this._updateCard.add_child(updateHeader);
+        this._updateCard.add_child(updateActions);
+        this.actor.add_child(this._updateCard);
+
         // Card 3+: Action cards matching GNOME bottom pills ("Add World Clocks...")
         this._refreshCardLabel = new St.Label({
             text: 'Refresh',
@@ -358,6 +427,17 @@ export class CalendarPopupView {
             actor.disconnect(id);
         }
         this._daySignals = [];
+    }
+
+    setAvailableUpdate(updateInfo) {
+        this._updateInfo = updateInfo ?? null;
+        if (!this._updateInfo?.version) {
+            this._updateCard.visible = false;
+            return;
+        }
+        this._updateTitleLabel.text = `Update available: v${this._updateInfo.version}`;
+        this._updateCopyLabel.text = 'Copy Update Command';
+        this._updateCard.visible = true;
     }
 
     setError(message) {

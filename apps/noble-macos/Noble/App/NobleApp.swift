@@ -66,7 +66,11 @@ struct NobleApp: App {
                 },
                 onSyncNotifications: {
                     Task { await controller.syncNotifications() }
-                }
+                },
+                onCheckUpdates: {
+                    Task { await controller.checkForUpdates(force: true) }
+                },
+                updateStatusMessage: controller.updateStatusMessage
             )
             .onAppear {
                 appCoordinator.registerWindowOpened()

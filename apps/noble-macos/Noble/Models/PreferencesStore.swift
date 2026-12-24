@@ -28,6 +28,10 @@ public final class PreferencesStore: ObservableObject {
         public static let showEvents = "noble.events.showEvents"
         public static let remindersEnabled = "noble.reminders.enabled"
         public static let defaultReminderMinutes = "noble.reminders.defaultMinutes"
+        public static let checkForUpdates = "noble.updates.checkAutomatically"
+        public static let lastUpdateCheckUnix = "noble.updates.lastCheckUnix"
+        public static let latestKnownVersion = "noble.updates.latestKnownVersion"
+        public static let dismissedUpdateVersion = "noble.updates.dismissedVersion"
     }
 
     private let defaults: UserDefaults
@@ -128,6 +132,18 @@ public final class PreferencesStore: ObservableObject {
             defaults.set(clamped, forKey: Keys.defaultReminderMinutes)
         }
     }
+    @Published public var checkForUpdates: Bool {
+        didSet { defaults.set(checkForUpdates, forKey: Keys.checkForUpdates) }
+    }
+    @Published public var lastUpdateCheckUnix: Double {
+        didSet { defaults.set(lastUpdateCheckUnix, forKey: Keys.lastUpdateCheckUnix) }
+    }
+    @Published public var latestKnownVersion: String {
+        didSet { defaults.set(latestKnownVersion, forKey: Keys.latestKnownVersion) }
+    }
+    @Published public var dismissedUpdateVersion: String {
+        didSet { defaults.set(dismissedUpdateVersion, forKey: Keys.dismissedUpdateVersion) }
+    }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -167,6 +183,10 @@ public final class PreferencesStore: ObservableObject {
         self.remindersEnabled = defaults.object(forKey: Keys.remindersEnabled) as? Bool ?? true
         let storedDefaultRem = defaults.object(forKey: Keys.defaultReminderMinutes) as? Int ?? 15
         self.defaultReminderMinutes = min(max(storedDefaultRem, 0), 43_200)
+        self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
+        self.lastUpdateCheckUnix = defaults.double(forKey: Keys.lastUpdateCheckUnix)
+        self.latestKnownVersion = defaults.string(forKey: Keys.latestKnownVersion) ?? ""
+        self.dismissedUpdateVersion = defaults.string(forKey: Keys.dismissedUpdateVersion) ?? ""
     }
 
     public var effectiveTimezone: String {
@@ -222,5 +242,7 @@ public final class PreferencesStore: ObservableObject {
         showEvents = true
         remindersEnabled = true
         defaultReminderMinutes = 15
+        checkForUpdates = true
+        dismissedUpdateVersion = ""
     }
 }

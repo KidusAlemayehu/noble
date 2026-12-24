@@ -201,4 +201,16 @@ final class NobleTests: XCTestCase {
         let deleted = try await client.deleteEvent(eventId: created.event.id, storePath: tempStore)
         XCTAssertTrue(deleted.deleted)
     }
+
+    func testUpdateCheckerSemverAndDismissal() {
+        XCTAssertTrue(UpdateCheckerService.isUpdateAvailable(current: "0.2.0", latest: "v0.3.0"))
+        XCTAssertFalse(UpdateCheckerService.isUpdateAvailable(current: "0.3.0", latest: "v0.2.9"))
+        XCTAssertFalse(
+            UpdateCheckerService.isUpdateAvailable(
+                current: "0.2.0",
+                latest: "0.3.0",
+                dismissed: "v0.3.0"
+            )
+        )
+    }
 }

@@ -19,6 +19,10 @@ import {
     validateMonthPayload,
     validateTodayPayload,
 } from '../../integrations/gnome/schema.js';
+import {
+    compareSemver,
+    isUpdateAvailable,
+} from '../../integrations/gnome/updateChecker.js';
 
 function assert(cond, msg) {
     if (!cond) {
@@ -248,7 +252,13 @@ async function runTests() {
     assertEq(monthWithEvents.days[0].events.length, 1, 'month day preserves events');
     assertEq(monthWithEvents.days[0].events[0].title, 'Team Sync', 'event title preserved');
 
-    print('ALL_GJS_CORE_TESTS_PASSED (11/11)');
+    // 12. Update checker SemVer comparison and dismissal
+    assertEq(compareSemver('v0.3.0', '0.2.0'), 1, '0.3.0 > 0.2.0');
+    assertEq(isUpdateAvailable('0.2.0', 'v0.3.0', ''), true, 'update available when newer');
+    assertEq(isUpdateAvailable('0.2.0', 'v0.3.0', '0.3.0'), false, 'dismissed version hidden');
+    assertEq(isUpdateAvailable('0.3.0', '0.3.0', ''), false, 'same version not an update');
+
+    print('ALL_GJS_CORE_TESTS_PASSED (12/12)');
 }
 
 const loop = new GLib.MainLoop(null, false);

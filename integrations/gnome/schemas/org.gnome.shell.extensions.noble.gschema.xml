@@ -32,5 +32,25 @@
       <summary>Internal event store revision counter</summary>
       <description>Incremented when events are added or deleted from Preferences so the panel refreshes.</description>
     </key>
+    <key name="check-for-updates" type="b">
+      <default>true</default>
+      <summary>Check for updates automatically</summary>
+      <description>Periodically check GitHub Releases (at most once every 24 hours) for newer Noble versions.</description>
+    </key>
+    <key name="last-update-check" type="x">
+      <default>0</default>
+      <summary>Last update check Unix timestamp</summary>
+      <description>Unix timestamp in seconds of the most recent update check.</description>
+    </key>
+    <key name="latest-known-version" type="s">
+      <default>''</default>
+      <summary>Latest discovered Noble release version</summary>
+      <description>Normalized SemVer string of the latest known release.</description>
+    </key>
+    <key name="dismissed-update-version" type="s">
+      <default>''</default>
+      <summary>Dismissed update version</summary>
+      <description>Normalized SemVer string hidden by the user until a newer version ships.</description>
+    </key>
   </schema>
 </schemalist>

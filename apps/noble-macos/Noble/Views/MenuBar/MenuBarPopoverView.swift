@@ -206,7 +206,36 @@ public struct MenuBarPopoverView: View {
 
     @ViewBuilder
     private var footerActions: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 8) {
+            if let update = controller.availableUpdate {
+                HStack(spacing: 6) {
+                    Text("Update v\(update.latestVersion)")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Button("Download") {
+                        NSWorkspace.shared.open(update.releaseURL)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(UpdateCheckerService.installCommand, forType: .string)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    Button {
+                        controller.dismissAvailableUpdate()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption2)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Dismiss update")
+                }
+                .padding(.vertical, 4)
+                Divider()
+            }
+            HStack {
             Button {
                 onOpenCalendarWindow()
             } label: {
@@ -243,6 +272,7 @@ public struct MenuBarPopoverView: View {
             .keyboardShortcut("q", modifiers: .command)
         }
         .font(.caption)
+        }
     }
 
     private func errorBanner(_ message: String) -> some View {
